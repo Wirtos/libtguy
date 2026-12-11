@@ -7,6 +7,7 @@ var libtguy_8c =
     [ "TG_ELEMENT_FRAMES_COUNT", "libtguy_8c.html#ad80cd3affb8df19ebdfa38a8d5c6817e", null ],
     [ "TG_FIRST_ELEMENT_FRAMES_COUNT", "libtguy_8c.html#afe0d831647a433e93e36cc50e994a65a", null ],
     [ "TG_FIRST_FRAME_FOR_ELEMENT", "libtguy_8c.html#ae87a96c370b38737f84e69b33a439f64", null ],
+    [ "TG_GET_ELEM_INDEX_FROM_FRAME", "libtguy_8c.html#a6dbd74bc736c134d38b27cb9c7e42700", null ],
     [ "TGUY_MAX_SPAN", "libtguy_8c.html#ac278fc35a0fb5cfc21940b4e7bd8ee45", null ],
     [ "cstr2tgstrv_checked", "libtguy_8c.html#a51d1006709c16d3f145036ddc263cc92", null ],
     [ "get_first_frame_for_element", "libtguy_8c.html#a80331241c365544c474435e05d987580", null ],

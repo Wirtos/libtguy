@@ -222,7 +222,7 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    ((felf) * (felf) + 4 * (frame))</div>
-</div><!-- fragment --><p>our quadratic expression's discriminant to solve for positive x (element_index) in quadratic expression b^2 - 4ac, where a is 1 and c is -frame b^2 + 4 * frame </p>
+</div><!-- fragment --><p>our quadratic expression's discriminant to solve for positive x (element_index) in quadratic expression: b^2 - 4ac, where a is 1 and c is -frame b^2 - 4(-c) -&gt; b^2 + 4c </p>
 
 </div>
 </div>
@@ -245,7 +245,7 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    ((felf) + 1 + (2 * (elem_index)))</div>
-</div><!-- fragment --><p>Number of animation frames used to process the element at elem_index </p>
+</div><!-- fragment --><p>Number of animation frames needed to process the element at elem_index </p>
 
 </div>
 </div>
@@ -311,7 +311,8 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">     (((unsigned)sqrt(<a class="code hl_define" href="#a42d54148ddc19b1a8713fd2007901b7f">TG_ELEM_INDEX_DISCR</a>(felf, frame)) - (felf)) / 2)</div>
 <div class="ttc" id="alibtguy_8c_html_a42d54148ddc19b1a8713fd2007901b7f"><div class="ttname"><a href="#a42d54148ddc19b1a8713fd2007901b7f">TG_ELEM_INDEX_DISCR</a></div><div class="ttdeci">#define TG_ELEM_INDEX_DISCR(felf, frame)</div><div class="ttdef"><b>Definition</b> libtguy.c:58</div></div>
-</div><!-- fragment -->
+</div><!-- fragment --><p>x - element index Solve for x: x = sqrt(discr) / 2 </p>
+
 </div>
 </div>
 <a id="ae2432a39ec55f9ba3a2a1e3e03eb4803" name="ae2432a39ec55f9ba3a2a1e3e03eb4803"></a>
