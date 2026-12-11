@@ -21,7 +21,6 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
 option(BUILD_SHARED_LIBS "Build libtguy as dynamic library" OFF)
-option(TGUY_USE_FASTCLEAR "Double arena memory usage to increase speed" OFF)
 option(TGUY_BUILD_DOCS "Build doxygen docs" OFF)
 option(TGUY_USE_UTF8PROC "Use utf8proc library for full unicode support. Legacy, use options available in TGUY_UNICODE_LIBRARY instead" OFF)
 set(TGUY_UNICODE_LIBRARY "utf8proc" CACHE STRING
@@ -63,10 +62,6 @@ if (BUILD_SHARED_LIBS)
         PUBLIC
         LIBTGUY_SHARED_DEFINE
     )
-endif ()
-
-if (TGUY_USE_FASTCLEAR)
-    target_compile_definitions(${PROJECT_NAME} PRIVATE TGUY_FASTCLEAR)
 endif ()
 
 # link libm for sqrt where applicable

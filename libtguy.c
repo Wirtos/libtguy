@@ -45,19 +45,24 @@
 #define TG_FIRST_FRAME_FOR_ELEMENT(felf, elem_index) \
     ((elem_index) * ((elem_index) + (felf)))
 
-/** Number of animation frames used to process the element at elem_index */
+/** Number of animation frames needed to process the element at elem_index */
 #define TG_ELEMENT_FRAMES_COUNT(felf, elem_index) \
     ((felf) + 1 + (2 * (elem_index)))
 
 /**
  * our quadratic expression's discriminant
- * to solve for positive x (element_index) in quadratic expression
+ * to solve for positive x (element_index) in quadratic expression:
  * b^2 - 4ac, where a is 1 and c is -frame
- * b^2 + 4 * frame
+ * b^2 - 4(-c) -> b^2 + 4c
  */
 #define TG_ELEM_INDEX_DISCR(felf, frame) \
     ((felf) * (felf) + 4 * (frame))
 
+/**
+ * x - element index
+ * Solve for x:
+ * x = sqrt(discr) / 2
+ */
 #define TG_GET_ELEM_INDEX_FROM_FRAME(felf, frame) \
      (((unsigned)sqrt(TG_ELEM_INDEX_DISCR(felf, frame)) - (felf)) / 2)
 
@@ -431,28 +436,28 @@ static size_t tguy_iterate_graphemes(
     const char *str, size_t *read_bytes, size_t strlen,
     size_t *start, size_t *end
 ) {
-    utf8proc_int32_t break_state = 0, codepoint, prev_codepoint = 0;
+    utf8proc_int32_t break_state = 0, codepoint, prev_codepoint = -1;
     if (*read_bytes == strlen)
         return 0;
     *start = *read_bytes;
     *end = *start;
-    while (1) {
-        utf8proc_ssize_t n = utf8proc_iterate((unsigned char *)str + *read_bytes, (utf8proc_ssize_t)(strlen - *read_bytes), &codepoint);
-        if (*read_bytes == strlen) {
-            codepoint = 0;  // Final dummy codepoint
-        } else if (codepoint == -1) {
-            *read_bytes = (size_t)-1;
+    while (*read_bytes < strlen) {
+        /* utf8proc_iterate only reads up to 4 bytes */
+        utf8proc_ssize_t n =
+                utf8proc_iterate((unsigned char *) str + *read_bytes, TG_MIN(strlen - *read_bytes, 4u), &codepoint);
+        if (n <= 0) {
+            *read_bytes = (size_t) -1;
             return 0;
         }
-        *read_bytes = *read_bytes + (size_t)n;
-        if (prev_codepoint != 0 && utf8proc_grapheme_break_stateful(prev_codepoint, codepoint, &break_state)) {
-            *read_bytes = *read_bytes - (size_t)n;
-            *end = *read_bytes;  // The last byte (not inclusive) of this grapheme
+        if (prev_codepoint >= 0 && utf8proc_grapheme_break_stateful(prev_codepoint, codepoint, &break_state)) {
+            *end = *read_bytes;
             return 1;
         }
+        *read_bytes += (size_t) n;
+        *end = *read_bytes;
         prev_codepoint = codepoint;
     }
-    // Unreachable
+    return 1;
 }
 
 static size_t tguy_graphemes_len(const char *str, size_t len) {
@@ -494,28 +499,35 @@ static size_t tguy_graphemes_len(const char *str, size_t len) {
 
 #else
 
+/* todo: safer fallback? */
 static char *tguy_utf8_next(const char *begin, const char *end) {
-    if (begin == end) {
+    size_t left = end - begin;
+    size_t off;
+    if (left == 0) return NULL;
+
+    if ((*begin & 0x80) == 0x0) {
+        off = 1;
+    } else if ((*begin & 0xE0) == 0xC0) {
+        off = 2;
+    } else if ((*begin & 0xF0) == 0xE0) {
+        off = 3;
+    } else if ((*begin & 0xF8) == 0xF0) {
+        off = 4;
+    } else {
         return NULL;
     }
 
-    if ((*begin & 0x80) == 0x0) {
-        begin += 1;
-    } else if ((*begin & 0xE0) == 0xC0) {
-        begin += 2;
-    } else if ((*begin & 0xF0) == 0xE0) {
-        begin += 3;
-    } else if ((*begin & 0xF8) == 0xF0) {
-        begin += 4;
-    }
+    if (off > left) return NULL;
 
-    return (char *) begin;
+    return (char *) (begin + off);
 }
 
 static size_t tguy_codepoints_len(const char *string, size_t len) {
     size_t rlen = 0;
     const char *start = string, *end = string + len;
-    while ((start = tguy_utf8_next(start, end))) {
+    while (start < end) {
+        start = tguy_utf8_next(start, end);
+        if (start == NULL) return (size_t) -1;
         rlen++;
     }
     return rlen;
@@ -559,11 +571,20 @@ TrashGuyState *tguy_from_utf8_ex(const char string[], size_t len, unsigned spaci
             while (tguy_iterate_graphemes(string, &read_bytes, len, &start, &end)) {
                 cstr2tgstrv(&strarr[i++], &string[start], end - start);
             }
+            if (read_bytes != len || i != flen) {
+                free(strarr);
+                return NULL;
+            }
 #else
             const char *start = string, *end = string + len;
-            while ((start = tguy_utf8_next(start, end))) {
-                cstr2tgstrv(&strarr[i++], string, start - string);
-                string = start;
+            while (start < end) {
+                const char *next = tguy_utf8_next(start, end);
+                if (next == NULL) {
+                    free(strarr);
+                    return NULL;
+                }
+                cstr2tgstrv(&strarr[i++], start, (size_t)(next - start));
+                start = next;
             }
 #endif
         }
@@ -745,6 +766,7 @@ size_t tguy_fprint(const TrashGuyState *st, FILE *fp) {
     }
     return len;
 }
+
 
 size_t tguy_print(const TrashGuyState *st) { return tguy_fprint(st, stdout); }
 
