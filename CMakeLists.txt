@@ -16,7 +16,7 @@ project(TGuy
     VERSION "${TGUY_VERSION}"
     DESCRIPTION "TrashGuy C library created to be easily usable from other languages with CFFI support.")
 
-set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD 99 CACHE STRING "C language standard")
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 

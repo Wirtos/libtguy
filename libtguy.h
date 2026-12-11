@@ -15,9 +15,9 @@
 /**MAJOR*/
 #define TGUY_VER_MAJOR 0
 /**MINOR*/
-#define TGUY_VER_MINOR 18
+#define TGUY_VER_MINOR 20
 /**PATCH*/
-#define TGUY_VER_PATCH 1
+#define TGUY_VER_PATCH 0
 
 /**@}*/
 
@@ -65,6 +65,52 @@ typedef struct {
 typedef struct TrashGuyState TrashGuyState;
 
 /**
+ * Can be used for defining correctly aligned bufs for tguy_init_arr* family of functions:
+ *
+ * size_t required_size;
+ * union { TrashGuyStateAlignmentType align; char buf[1024]; } tgbuf;
+ * or
+ * alignas(TrashGuyStateAlignmentType) char buf[1024] tgbuf;
+ *
+ * tguy_init_arr_ex(&tgbuf, sizeof(tgbuf.buf), &required_size, ...);
+ *
+ */
+typedef TGStrView TrashGuyStateAlignmentType;
+
+/* defines the compile-time _Alignof(TrashGuyState) */
+#define TrashGuyStateAlignment offsetof(struct{char a; TrashGuyStateAlignmentType b;}, b)
+
+typedef enum {
+    TGERR_OK,
+    TGERR_INVALID_ARGUMENT,
+    TGERR_INSUFFICIENT_BUFFER
+} TGErr;
+
+/**
+ * Initializes a TrashGuyState in a caller-provided buffer from an array of TGStrView.
+ * If buf is NULL or too small, returns TGERR_INSUFFICIENT_BUFFER and writes the
+ * required_size when it is not NULL. If arr is NULL len is treated as 0.
+ * A NULL sprite view selects the default sprite.
+ * @param buf           Properly aligned storage for the state, or NULL to query the required size
+ * @param buf_size      Size of buf in bytes
+ * @param required_size Optional output for the required buffer size when buf is NULL or too small
+ * @param arr           Array of string views, each one a separate element to process
+ * @param len           Number of elements in arr
+ * @param spacing       Number of space sprites initially placed before the first element
+ * @param sprite_space  Sprite used for empty space, or NULL for the default
+ * @param sprite_can    Sprite used for the trash can, or NULL for the default
+ * @param sprite_right  Sprite used when moving right, or NULL for the default
+ * @param sprite_left   Sprite used when moving left, or NULL for the default
+ * @param copy_strings  If nonzero, copy element and sprite string data into buf; otherwise,
+ *                      the caller must keep the referenced strings alive while the state is used
+ * @return              TGERR_OK on success, TGERR_INVALID_ARGUMENT for invalid or unrepresentable
+ *                      input, or TGERR_INSUFFICIENT_BUFFER when buf is NULL or too small
+ */
+LIBTGUY_EXPORT TGErr tguy_init_arr_ex(void *buf, size_t buf_size, size_t required_size[1], const TGStrView *arr, size_t len, unsigned spacing,
+const TGStrView *sprite_space, const TGStrView *sprite_can, const TGStrView *sprite_right, const TGStrView *sprite_left,
+int copy_strings);
+
+/**
  *  Creates new TrashGuysState from array of TGStrView. If pointer to sprite is NULL then function will use default one
  * @param arr          Array of string containers, each one is a separate element for TrashGuy to dump to the bin
  * @param len          Number of string containers
@@ -73,13 +119,13 @@ typedef struct TrashGuyState TrashGuyState;
  * @param sprite_can   Sprite to be used as trash can
  * @param sprite_right Sprite to be used when TrashGuy moves right
  * @param sprite_left  Sprite to be used when TrashGuy moves left
- * @param preserve_strings If set to false function won't make a copy of all strings in passed TGStrView
+ * @param keep_strings If set to false function won't make a copy of all strings in passed TGStrView
  *  and will instead rely on caller to preserve those strings until tguy_free is called
  * @return             TrashGuyState * or NULL on allocation failure, must be freed with tguy_free() after use
  */
 LIBTGUY_EXPORT TrashGuyState *tguy_from_arr_ex_2(const TGStrView *arr, size_t len, unsigned spacing,
     const TGStrView *sprite_space, const TGStrView *sprite_can, const TGStrView *sprite_right, const TGStrView *sprite_left,
-    int preserve_strings);
+    int keep_strings);
 
 /**
  *  Creates new TrashGuysState from array of TGStrView. If pointer to sprite is NULL then function will use default one
@@ -175,7 +221,7 @@ LIBTGUY_EXPORT void tguy_free(TrashGuyState *st);
  * @param frame        0 <= frame < tguy_get_frames_count()
  * @return             frame on success, -1 (UINT_MAX) on failure
  */
-LIBTGUY_EXPORT unsigned tguy_set_frame(TrashGuyState *st, unsigned frame);
+LIBTGUY_EXPORT unsigned tguy_set_frame(TrashGuyState *restrict st, unsigned frame);
 
 /**
  *  Sets the current frame for TrashGuyState from state components
@@ -276,13 +322,13 @@ LIBTGUY_EXPORT const TGStrView *tguy_get_arr(const TrashGuyState *st, size_t *le
  * @param[out,optional] len    Length of the returned string in bytes
  * @return
  */
-LIBTGUY_EXPORT const char *tguy_get_string(TrashGuyState * restrict st, size_t *len);
+LIBTGUY_EXPORT const char *tguy_get_string(TrashGuyState *st, size_t *len);
 
 /**
  *  Returns first frame for when certain element is being processed.
  *  You can get a range of frames [first,last] for when certain element is processed by calling
- *  first = tguy_get_first_frame_for_element(element_index)
- *  last = tguy_get_first_frame_for_element(element_index + 1) - 1
+ *  first = tguy_get_first_frame_for_element(st, element_index)
+ *  last = tguy_get_first_frame_for_element(st, element_index + 1) - 1
  * @param st            Valid TrashGuyState
  * @param element_index Element index, in tguy_from_utf8("teїst",-1,4), 't' would be index 0, 'ї' would be index 2, etc.
  * @return
@@ -290,10 +336,10 @@ LIBTGUY_EXPORT const char *tguy_get_string(TrashGuyState * restrict st, size_t *
 LIBTGUY_EXPORT unsigned tguy_get_first_frame_for_element(const TrashGuyState *st, unsigned element_index);
 
 /**
- *  Get version as integer in format MMMmmmppp. 020107002 -> 20.107.2
+ *  Get version as integer in format 0xMMmmpp. 0x010203 -> 1.2.3
  * @return Version number
  */
-LIBTGUY_EXPORT unsigned tguy_get_version(void);
+LIBTGUY_EXPORT unsigned long tguy_get_version(void);
 
 #ifdef __cplusplus
 }

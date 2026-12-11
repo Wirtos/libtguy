@@ -1,3 +1,14 @@
+/**
+* @file libtguy.c
+ */
+
+/** \mainpage
+ * For API documentation see libtguy.h. \n
+ * For implementation details see libtguy.c. \n
+ * For example python CFFI see
+ *  <a href='https://gist.github.com/Wirtos/b9e0554e807109e6be14b136a5e737f2'>libtguy_python</a>.
+ */
+
 #include <libtguy.h>
 
 #include <math.h>
@@ -5,6 +16,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <limits.h>
+
 #ifdef TGUY_USE_UTF8PROC
 #include <utf8proc.h>
 #elif defined TGUY_USE_WGRAPHEME
@@ -15,16 +27,74 @@
 
 #define ignored_ (void)
 
-/**
- * @file libtguy.c
- */
+#define TG_MAX(a, b) ((a) > (b) ? (a) : (b))
+#define TG_MIN(a, b) ((a) < (b) ? (a) : (b))
+#define TG_ALIGNOF(T) offsetof(struct { char c; T t; }, t)
+#define TG_STRV_INIT(s) {s, sizeof(s) - 1}
 
-/** \mainpage
- * For API documentation see libtguy.h. \n
- * For implementation details see libtguy.c. \n
- * For example python CFFI see
- *  <a href='https://gist.github.com/Wirtos/b9e0554e807109e6be14b136a5e737f2'>libtguy_python</a>.
+/** Number of frames used to process the first element for the given spacing. */
+#define TG_FIRST_ELEMENT_FRAMES_COUNT(spacing) \
+    (((spacing) + 1) * 2)
+
+/**
+ * x - elem_index
+ * b - first element's last frame (felf)
+ * x^2 + bx - c = 0, where c is the frame
+ * x^2 + bx = c
  */
+#define TG_FIRST_FRAME_FOR_ELEMENT(felf, elem_index) \
+    ((elem_index) * ((elem_index) + (felf)))
+
+/** Number of animation frames used to process the element at elem_index */
+#define TG_ELEMENT_FRAMES_COUNT(felf, elem_index) \
+    ((felf) + 1 + (2 * (elem_index)))
+
+/**
+ * our quadratic expression's discriminant
+ * to solve for positive x (element_index) in quadratic expression
+ * b^2 - 4ac, where a is 1 and c is -frame
+ * b^2 + 4 * frame
+ */
+#define TG_ELEM_INDEX_DISCR(felf, frame) \
+    ((felf) * (felf) + 4 * (frame))
+
+#define TG_GET_ELEM_INDEX_FROM_FRAME(felf, frame) \
+     (((unsigned)sqrt(TG_ELEM_INDEX_DISCR(felf, frame)) - (felf)) / 2)
+
+#define TG_W (sizeof(unsigned) * CHAR_BIT)
+
+/**
+ * all the other values for calculations are calculated in terms of TG_GET_ELEM_INDEX_FROM_FRAME
+ * L - len, number of elements to process
+ * S - number of initial spacing
+ * felf = 2 * (S + 1) - 1
+ * simplify TG_ELEM_INDEX_DISCR(felf, TG_FIRST_FRAME_FOR_ELEMENT(felf, L)) = 4(L + S)^2 + 4(L + S) + 1
+ * W = sizeof(unsigned) * CHAR_BIT
+ * U = UINT_MAX = 2^W - 1
+ *
+ * D_max <= U
+ * M = (L + S)
+ * 4M^2 + 4M + 1 <= U, thus (2M + 1)^2 <= U
+ * Since W is even, floor(sqrt(U)) = 2^(W/2) - 1
+ * M = ⌊(sqrt(U) - 1) / 2⌋ = (2^(W/2) - 2) / 2
+ *
+ */
+#define TGUY_MAX_SPAN \
+    (((1u << (TG_W / 2)) - 2) / 2)
+
+#if defined(__STDC_VERSION__) &&  __STDC_VERSION__ >= 202311L
+#include <stdckdint.h>
+#define tg_ckd_add ckd_add
+#define tg_ckd_mul ckd_mul
+#else
+static inline int tg_ckd_add(size_t *r, size_t a, size_t b) { return (*r = a + b), *r < a; }
+static inline int tg_ckd_mul(size_t *r, size_t a, size_t b) { return (*r = a * b), a != 0 && *r / a != b; }
+#endif
+
+
+/* inplace variants */
+static inline int tg_ckd_add_inpl(size_t *r, size_t b) { return tg_ckd_add(r, *r, b); }
+static inline int tg_ckd_mul_inpl(size_t *r, size_t b) { return tg_ckd_mul(r, *r, b); }
 
 /**
  * Array of TGStrViews
@@ -40,7 +110,7 @@ typedef struct {
  * @param len  str length or -1 if string is nul terminated
  * @return res or NULL if str is NULL
  */
-static TGStrView *cstr2tgstrv(TGStrView *res, const char *str, size_t len) {
+static TGStrView *cstr2tgstrv_checked(TGStrView *res, const char *str, size_t len) {
     if (str == NULL) {
         res->str = "";
         res->len = 0;
@@ -51,224 +121,293 @@ static TGStrView *cstr2tgstrv(TGStrView *res, const char *str, size_t len) {
     return res;
 }
 
-static size_t strvarr_strlen(const TGStrView arr[], size_t len) {
-    size_t plen = 0;
-    if (arr == NULL) return 0;
-    for (size_t i = 0; i < len; i++) { plen += arr[i].len; }
-    return plen;
+/* like cstr2tgstrv but for callers with valid len */
+static TGStrView *cstr2tgstrv(TGStrView *res, const char *str, size_t len) {
+    res->str = str;
+    res->len = len;
+    return res;
 }
 
-static size_t strvarr_write(char str_out[], const TGStrView arr[], size_t len) {
+static size_t strvarr_write(char str_out[], const TGStrView src[], size_t len) {
     size_t plen = 0;
-    if (arr == NULL) return 0;
+    if (src == NULL) return 0;
     for (size_t i = 0; i < len; i++) {
-        memcpy(&str_out[plen], arr[i].str, arr[i].len);
-        plen += arr[i].len;
+        memcpy(&str_out[plen], src[i].str, src[i].len);
+        plen += src[i].len;
     }
     return plen;
 }
 
-/* like strvarr_copy but uses str_mem as source for dst, it's assumed to be at least strvarr_strlen in size */
-static size_t strvarr_copy_src(TGStrView *dst, const TGStrView *src, size_t len, const char str_mem[]) {
-    size_t si = 0;
+/* like strvarr_write, but also points dst views at the copied strings' memory in str_out */
+static size_t strvarr_write_from_src(TGStrView *dst, char str_out[], const TGStrView src[], size_t len) {
+    size_t off = 0;
     if (src == NULL) return 0;
     for (size_t i = 0; i < len; i++) {
         dst[i].len = src[i].len;
-        dst[i].str = &str_mem[si];
-        si += dst[i].len;
+        dst[i].str = &str_out[off];
+        memcpy(&str_out[off], src[i].str, src[i].len);
+        off += src[i].len;
     }
-    return si;
+    return off;
 }
 
-/* copy one array of strviews into another */
-static void strvarr_copy(TGStrView *dst, const TGStrView *src, size_t len) {
-    for (size_t i = 0; i < len; i++) dst[i] = src[i];
-}
+enum {
+    TGUY_FLAG_OWNS_MEMORY = 1u << 0
+};
 
 /**
  * Struct to keep relevant TrashGuy data
  */
 struct TrashGuyState {
-    unsigned first_element_frames_count; /**< number of frames spent to process first element,
-                                    * computed from spacing provided by the user: \n
-                                    *   <code> (\ref tguy_from_arr_ex() "spacing" + 1) * 2 </code> */
     TGStrView sprite_right, /**< when facing right */
               sprite_left, /**< when facing left */
               sprite_can, /**< trash can sprite */
               sprite_space; /**< empty space sprite */
     TGStrViewArr text; /**< elements for TrashGuy to process, each one can contain one or more characters */
     TGStrViewArr arena; /**< array where we place current element */
-#ifdef TGUY_FASTCLEAR
-    TGStrViewArr empty_arena_; /**< arena, but filled with only trash can and space sprites */
-#endif
+    unsigned first_element_last_frame; /**< last frame index for the first element */
     unsigned cur_frame; /**< current frame set, initially UINT_MAX */
     unsigned max_frames; /**< number of frames animation takes to complete -> 0 <= frame < max_frames */
     unsigned pos;
     unsigned facing_right;
     unsigned element_index;
-    unsigned next_element_index;
+    unsigned flags;
+    char *out_buf;
     size_t buf_size; /**< computed size of the buffer to store one frame as string representation */
-    char *output_str; /**< optional pointer to output string is stored here */
     TGStrView views_mem[]; /**< array of allocated views which are later distributed among fields */
 };
 
 /**
  *  Returns first frame of sequence of frames involving the work with element_index of TrashGuyState::text. \n
  *  You can perceive this function as a parabola, where each x is element_index and y is returned frame (starts from 0): \n
- *  <code> frame = element_index<sup>2</sup> + (TrashGuyState::first_element_frames_count - 1)element_index </code> \n
+ *  <code> frame = element_index<sup>2</sup> + TrashGuyState::first_element_last_frame * element_index </code> \n
  *  See <a href='https://www.desmos.com/calculator/6z0ewdyxpq'>this visualization</a>. \n
  *  For example: \n
- *      <code> (get_first_frame_for_element(4, i + 1) - get_first_frame_for_element(4, i)) </code> \n
+ *      <code> (get_first_frame_for_element(3, i + 1) - get_first_frame_for_element(3, i)) </code> \n
  *  will yield number of frames needed to process i-th element if
- *   TrashGuyState::first_element_frames_count was 4. \n
- * @param first_element_frames_count  TrashGuyState::first_element_frames_count
+ *   TrashGuyState::first_element_last_frame was 3. \n
+ * @param felf  TrashGuyState::first_element_last_frame
  * @param element_index         index of text element in TrashGuyState::text[element_index]
  * @return                      first frame index for element_index
  */
-static inline unsigned get_first_frame_for_element(unsigned first_element_frames_count, unsigned element_index) {
-    return element_index * (element_index + first_element_frames_count - 1); /* todo: math overflow checks? */
+static inline unsigned get_first_frame_for_element(unsigned felf, unsigned element_index) {
+    return TG_FIRST_FRAME_FOR_ELEMENT(felf, element_index);
 }
+
 
 /**
- *  Replaces TrashGuyState::arena[1:n+1] with with TrashGuyState::sprite_space
- * @param st                Valid TrashGuyState
- * @param n_clear_elements  number of TrashGuyState::text elements to clear with TrashGuyState::sprite_space
+ * Updates the arena when transitioning from the current frame to a new element and direction.
+ * Clears the previous sprite and carried element, then clears or restores text elements as needed.
+ * @param st            State whose current fields describe the previous frame
+ * @param element_index Element being processed in the new frame
+ * @param facing_right  Nonzero if the new frame faces right, otherwise left
  */
-static inline void tguy_clear_field(const TrashGuyState *st, unsigned n_clear_elements) {
+static inline void tguy_clear_field_delta(TrashGuyState *restrict st, unsigned element_index, unsigned facing_right) {
     TGStrViewArr arena = st->arena;
-    TGStrViewArr text = st->text;
-    size_t items_offset = arena.len - text.len + n_clear_elements;
-#ifdef TGUY_FASTCLEAR
-    memcpy(&arena.data[0], &st->empty_arena_.data[0],
-           items_offset * sizeof(arena.data[0]));
-#else
-    TGStrView sprite_space = st->sprite_space;
-    for (size_t i = 1; i < items_offset; i++) { arena.data[i] = sprite_space; }
-#endif
-    memcpy(&arena.data[items_offset], &text.data[n_clear_elements],
-           sizeof(st->arena.data[0]) * (text.len - n_clear_elements));
+    const TGStrViewArr text = st->text;
+    const TGStrView sprite_space = st->sprite_space;
+    const size_t elems_off = arena.len - text.len;
+
+    /* element wasn't present in the pile of elements if sprite was already "carrying" it while facing left */
+    size_t off_curr_elem = element_index + !facing_right;
+    size_t off_prev_elem = st->element_index + !st->facing_right;
+
+    /* clear last sprite pos to space */
+    arena.data[st->pos] = sprite_space;
+    /* clear carried element if sprite wasn't beside the bin */
+    if (!st->facing_right && st->pos != 1) {
+        arena.data[st->pos - 1] = sprite_space;
+    }
+
+    if (off_prev_elem < off_curr_elem) {
+        /* forward change, clear n elements starting from prev up to current offset */
+        for (size_t i = off_prev_elem; i < off_curr_elem; i++) {
+            arena.data[elems_off + i] = sprite_space;
+        }
+    } else if (off_prev_elem > off_curr_elem) {
+        /* backward change, restore n elements from current up to prev offset */
+        memcpy(&arena.data[elems_off + off_curr_elem], &text.data[off_curr_elem],
+               sizeof(*arena.data) * (off_prev_elem - off_curr_elem));
+    }
+    /* otherwise no change needed other than clearing trashguy and carried item since element offsets are the same */
 }
 
-TrashGuyState *tguy_from_arr_ex_2(const TGStrView arr[],
-                                  size_t len,
-                                  unsigned spacing,
-                                  const TGStrView *sprite_space,
-                                  const TGStrView *sprite_can,
-                                  const TGStrView *sprite_right,
-                                  const TGStrView *sprite_left,
-                                  int preserve_strings) {
-    if (arr == NULL) len = 0;
-    struct TrashGuyState *st;
-    size_t str_len = 0;
-    char *str_mem = NULL;
-    const size_t
-        arena_size = 2 + spacing + len + 1, /* 3 additional places for: can, tguy sprite and nul */
-        all_fields_len = (
-            len
-            + arena_size
-#ifdef TGUY_FASTCLEAR
-            /* additional memory for empty arena */
-            + arena_size
-#endif
-        ),
-        str_mem_off = offsetof(TrashGuyState, views_mem) + (sizeof(TGStrView) * all_fields_len);
-    TGStrView
-        sv_right = (sprite_right) ? *sprite_right : TGSTRV("(> ^_^)>"),
-        sv_left = (sprite_left) ? *sprite_left : TGSTRV("<(^_^ <)"),
-        sv_can = (sprite_can) ? *sprite_can : TGSTRV("\xf0\x9f\x97\x91"),
-        sv_space = (sprite_space) ? *sprite_space : TGSTRV(" ");
 
-    assert((ignored_"len is too big", len < (unsigned) -1));
-    if (preserve_strings) {
-        str_len = strvarr_strlen(arr, len)
-            + sv_right.len
-            + sv_left.len
-            + sv_can.len
-            + sv_space.len;
+typedef struct {
+    size_t state_size;
+    size_t arena_size;
+    size_t extra_mem_off;
+    size_t buf_size;
+} TGMemLayout;
+
+
+static inline int input_values_valid(size_t len, unsigned spacing) {
+    return len <= TGUY_MAX_SPAN && spacing <= TGUY_MAX_SPAN - len; /* check that L + S <= TGUY_MAX_SPAN */
+}
+
+/* Computes if buffer layout can be represented:
+ * TrashGuyState | TGStrView[len] | TGStrView[arena_size] | preserved_data | out_frame_buf
+ * */
+static int calc_mem_layout(TGMemLayout *l, const TGStrView arr[], size_t len, unsigned spacing,
+                           size_t sprite_space_len, size_t sprite_can_len, size_t sprite_right_len,
+                           size_t sprite_left_len, int copy_strings) {
+    int ovf = 0;
+    size_t arena_size = 1 + 1 + spacing + len + 1; /* 3 additional places for: can, tguy sprite and NULL */
+    size_t state_size = 0, copied_strs_len = 0, frame_buf_size = 1; /* 1 for nul terminator */
+    size_t sprite_max = TG_MAX(sprite_left_len, sprite_right_len);
+    size_t sprite_min = TG_MIN(sprite_left_len, sprite_right_len);
+    /* offset to memory where we can store unaligned data like output string memory,
+     * preserved input strings and sprites */
+    size_t extra_mem_off = offsetof(TrashGuyState, views_mem) + sizeof(TGStrView) * (len + arena_size);
+    if (!input_values_valid(len, spacing)) return 0;
+
+    /* count additional memory needed for stored sprites and output frame string buffer
+     * since both involve similar calculations we combine the two to avoid repetition*/
+
+    for (size_t i = 0; i < len; i++) {
+        const TGStrView *elem = &arr[i];
+        /* for output buffer only larger one matters */
+        ovf |= tg_ckd_add_inpl(&frame_buf_size, TG_MAX(elem->len, sprite_space_len));
+        copied_strs_len += elem->len;
     }
-    st = malloc(str_mem_off + str_len);
-    if (st == NULL) return NULL;
+
+    {
+        size_t spacing_len = sprite_space_len;
+        ovf |= tg_ckd_mul_inpl(&spacing_len, spacing);
+        ovf |= tg_ckd_add_inpl(&frame_buf_size, spacing_len);
+        ovf |= tg_ckd_add_inpl(&frame_buf_size, sprite_can_len);
+        /* only one of two sprites can be visible in a frame, store larger one */
+        ovf |= tg_ckd_add_inpl(&frame_buf_size, sprite_max);
+    }
+
+    ovf |= tg_ckd_add(&state_size, extra_mem_off, frame_buf_size);
+
+    if (copy_strings) {
+        /* already checked when constructing frame_buf, if it overflows here - ovf is already set,
+         * note that space can't be assumed since spacing and text both can be of 0 len */
+        copied_strs_len += sprite_can_len + sprite_max;
+        ovf |= tg_ckd_add_inpl(&copied_strs_len, sprite_min);
+        ovf |= tg_ckd_add_inpl(&copied_strs_len, sprite_space_len);
+        ovf |= tg_ckd_add_inpl(&state_size, copied_strs_len);
+    }
+
+    *l = (TGMemLayout){state_size, arena_size, extra_mem_off, frame_buf_size};
+
+    return !ovf;
+}
+
+TGErr tguy_init_arr_ex(void *buf, size_t buf_size, size_t *required_size, const TGStrView *arr, size_t len,
+                        unsigned spacing, const TGStrView *sprite_space, const TGStrView *sprite_can,
+                        const TGStrView *sprite_right, const TGStrView *sprite_left, int copy_strings) {
+
+    static const TGStrView TGUY_SPRITE_RIGHT = TG_STRV_INIT("(> ^_^)>"), TGUY_SPRITE_LEFT = TG_STRV_INIT("<(^_^ <)"),
+                           TGUY_SPRITE_CAN = TG_STRV_INIT("\xf0\x9f\x97\x91"), TGUY_SPRITE_SPACE = TG_STRV_INIT(" ");
+    TGMemLayout layout;
+    TrashGuyState *st;
+    unsigned felf = TG_FIRST_ELEMENT_FRAMES_COUNT(spacing) - 1;
+    int layout_valid;
+
+    const TGStrView
+        sv_right = sprite_right ? *sprite_right : TGUY_SPRITE_RIGHT,
+        sv_left = sprite_left ? *sprite_left : TGUY_SPRITE_LEFT,
+        sv_can = sprite_can ? *sprite_can : TGUY_SPRITE_CAN,
+        sv_space = sprite_space ? *sprite_space : TGUY_SPRITE_SPACE;
+
+    if (arr == NULL)
+        len = 0;
+
+
+    layout_valid = calc_mem_layout(&layout, arr, len, spacing, sv_space.len, sv_can.len, sv_right.len, sv_left.len,
+                                   copy_strings);
+
+    /* either len and spacing are unrepresentable or layout calculation had an overflow */
+    if (!layout_valid) {
+        return TGERR_INVALID_ARGUMENT;
+    }
+
+    if (buf == NULL || buf_size < layout.state_size) {
+        if (required_size) *required_size = layout.state_size;
+        return TGERR_INSUFFICIENT_BUFFER;
+    }
+
+    /* here we assume buf is properly aligned */
+    /* todo: add debug checks? */
+    st = (TrashGuyState *)buf;
 
     st->sprite_right = sv_right;
     st->sprite_left = sv_left;
     st->sprite_can = sv_can;
     st->sprite_space = sv_space;
+    st->text.data = st->views_mem;
+    st->text.len = len;
+    st->arena.data = st->views_mem + len;
+    st->arena.len = layout.arena_size - 1; /* minus nul */
+    st->first_element_last_frame = felf;
+    st->cur_frame = 0;
+    st->max_frames = get_first_frame_for_element(felf, (unsigned)len) + 1;
+    st->pos = 1;
+    st->facing_right = 1;
+    st->element_index = 0;
+    st->flags = 0;
+    st->out_buf = (char *)st + (layout.state_size - layout.buf_size);
+    st->buf_size = layout.buf_size;
 
-
-    /* len here is the actual number of elements to process, not restricted to letters/glyphs */
-    st->text = (TGStrViewArr){
-        st->views_mem,
-        len
-    };
-
-    st->arena = (TGStrViewArr){
-        st->text.data + len,
-        arena_size - 1 /* minus nul */
-    };
-
-#ifdef TGUY_FASTCLEAR
-    /* fastclear option exploits the fact that linear memory copy is way faster to fill the arena with spaces */
-    st->empty_arena_ = (TGStrViewArr){
-        st->arena.data + arena_size,
-        st->arena.len
-    };
-#endif
-
-    if (preserve_strings) {
-        /* copy strings from views to allocated linear memory block, then assign new addresses to views */
-        char *str_base;
-        str_mem = (char *)st + str_mem_off;
-        str_base = str_mem;
-        str_mem += strvarr_write(str_mem, arr, len);
-
+    if (!copy_strings) {
+        /* copy user-provided string view array into text array */
+        /* user will need to make sure each string in string view is valid until free is called */
+        /* valid use-case for const static strings */
+        memcpy(st->text.data, arr, len * sizeof(*st->text.data));
+    } else {
+        /* todo: technically default sprites are already static, so check if we default initialized any to save space? */
+        /* copy strings from views and sprites to allocated linear memory block:
+         * text={"a", "b", "c"}
+         * "abc(> ^_^)><(^_^ <)U "
+         * Offsets into this strings will be distributed into string views inside text and sprites
+         */
+        char *str_mem = (char *) st + layout.extra_mem_off;
+        str_mem += strvarr_write_from_src(st->text.data, str_mem, arr, len);
         st->sprite_right.str = str_mem;
         str_mem += strvarr_write(str_mem, &sv_right, 1);
-
         st->sprite_left.str = str_mem;
         str_mem += strvarr_write(str_mem, &sv_left, 1);
-
         st->sprite_can.str = str_mem;
         str_mem += strvarr_write(str_mem, &sv_can, 1);
-
         st->sprite_space.str = str_mem;
-        (void)strvarr_write(str_mem, &sv_space, 1);
-
-        str_mem = str_base;
+        (void) strvarr_write(str_mem, &sv_space, 1);
     }
 
-    /* fields initialization */
+    /* init arena to 0th frame */
     st->arena.data[0] = st->sprite_can;
+    st->arena.data[1] = st->sprite_right;
+    /* NULL terminator for tguy_get_arr() callers */
     st->arena.data[st->arena.len] = (TGStrView){NULL, 0};
 
-#ifdef TGUY_FASTCLEAR
-    /* empty arena has the same size as arena, it's only filled with spaces and trash can sprite as first element */
-    st->empty_arena_.data[0] = st->sprite_can;
-    st->empty_arena_.data[st->empty_arena_.len] = (TGStrView){NULL, 0};
-    for (size_t i = 1, flen = st->empty_arena_.len; i < flen; i++) {
-        st->empty_arena_.data[i] = st->sprite_space;
+    for (size_t i = 0; i < spacing; i++) {
+        st->arena.data[2 + i] = st->sprite_space;
     }
-#endif
+    memcpy(&st->arena.data[2 + spacing], &st->text.data[0], sizeof(st->arena.data[0]) * len);
 
-    if (preserve_strings) {
-        strvarr_copy_src(st->text.data, arr, len, str_mem);
-    } else {
-        strvarr_copy(st->text.data, arr, len);
-    }
+    return TGERR_OK;
+}
 
-    /* one frame for initial pos, spacing frames to walk over empty space to the first element, x2 to return back */
-    st->first_element_frames_count = (spacing + 1) * 2;
-    /* not computed yet and may not be computed at all */
-    st->buf_size = 0;
-    /* used to determine whether we should run set_frame and for unset assertions */
-    st->cur_frame = (unsigned)-1;
-    /* current element index we're working on, reduces computation for sequential set_frame */
-    st->element_index = 0;
-    st->next_element_index = 0;
-    /* number of frames up to the last + 1 */
-    st->max_frames = get_first_frame_for_element(st->first_element_frames_count, (unsigned)st->text.len) + 1;
-    st->output_str = NULL;
 
-    tguy_set_frame(st, 0);
+TrashGuyState *tguy_from_arr_ex_2(const TGStrView arr[], size_t len, unsigned spacing, const TGStrView *sprite_space,
+                                  const TGStrView *sprite_can, const TGStrView *sprite_right,
+                                  const TGStrView *sprite_left, int keep_strings) {
+    size_t required_size;
+    TGErr err = tguy_init_arr_ex(NULL, 0, &required_size, arr, len, spacing, sprite_space, sprite_can, sprite_right,
+                                 sprite_left, keep_strings);
+    if (err != TGERR_INSUFFICIENT_BUFFER)
+        return NULL;
+
+    TrashGuyState *st = malloc(required_size);
+    if (st == NULL)
+        return NULL;
+
+    (void) tguy_init_arr_ex(st, required_size, NULL, arr, len, spacing, sprite_space, sprite_can, sprite_right,
+                            sprite_left, keep_strings);
+
+    st->flags |= TGUY_FLAG_OWNS_MEMORY;
     return st;
 }
 
@@ -404,10 +543,12 @@ TrashGuyState *tguy_from_utf8_ex(const char string[], size_t len, unsigned spaci
 #else
         flen = tguy_codepoints_len(string, len);
 #endif
-        if (flen == (size_t)-1 || flen > INT_MAX) return NULL;
+        if (flen == (size_t)-1 || !input_values_valid(flen, spacing)) return NULL;
 
         if (flen) {
-            strarr = malloc(sizeof(strarr[0]) * flen);
+            size_t strarr_size;
+            if (tg_ckd_mul(&strarr_size, sizeof(*strarr), flen)) return NULL;
+            strarr = malloc(strarr_size);
             if (strarr == NULL) return NULL;
 
             size_t i = 0;
@@ -455,21 +596,23 @@ TrashGuyState *tguy_from_cstr_arr_ex(const char *const arr[], size_t len, unsign
     TGStrView *svarr = NULL;
 
     if (arr != NULL && len != 0) {
-        svarr = malloc(sizeof(svarr[0]) * len);
+        size_t svarr_size;
+        if (!input_values_valid(len, spacing) || tg_ckd_mul(&svarr_size, sizeof(*svarr), len)) return NULL;
+        svarr = malloc(svarr_size);
         if (svarr == NULL) return NULL;
         /* create array of string views from C array */
         for (size_t i = 0; i < len; i++) {
-            cstr2tgstrv(&svarr[i], arr[i], (size_t)-1);
+            cstr2tgstrv_checked(&svarr[i], arr[i], (size_t)-1);
         }
     } else {
         len = 0;
     }
 
     st = tguy_from_arr_ex(svarr, len, spacing,
-                          sprite_space ? cstr2tgstrv(&sv_sprite_space, sprite_space, sprite_space_len) : NULL,
-                          sprite_can ? cstr2tgstrv(&sv_sprite_can, sprite_can, sprite_can_len) : NULL,
-                          sprite_right ? cstr2tgstrv(&sv_sprite_right, sprite_right, sprite_right_len) : NULL,
-                          sprite_left ? cstr2tgstrv(&sv_sprite_left, sprite_left, sprite_left_len) : NULL);
+                          sprite_space ? cstr2tgstrv_checked(&sv_sprite_space, sprite_space, sprite_space_len) : NULL,
+                          sprite_can ? cstr2tgstrv_checked(&sv_sprite_can, sprite_can, sprite_can_len) : NULL,
+                          sprite_right ? cstr2tgstrv_checked(&sv_sprite_right, sprite_right, sprite_right_len) : NULL,
+                          sprite_left ? cstr2tgstrv_checked(&sv_sprite_left, sprite_left, sprite_left_len) : NULL);
     free(svarr);
     return st;
 }
@@ -485,8 +628,9 @@ TrashGuyState *tguy_from_cstr_arr(const char *const arr[], size_t len, unsigned 
 
 void tguy_free(TrashGuyState *st) {
     if (st == NULL) return;
-    free(st->output_str);
-    free(st);
+    if (st->flags & TGUY_FLAG_OWNS_MEMORY) {
+        free(st);
+    }
 }
 
 /**
@@ -498,12 +642,12 @@ void tguy_free(TrashGuyState *st) {
  *  -# direction
  *  -# index within the arena
  *
- *  All we know is desired frame and number of frames per first element.
+ *  All we know is desired frame and the first element's last frame index.
  *  -# Because of the get_first_frame_for_element() we know that initial frame of each element is computed as: \n
- *     <code> frame = element_index * (first_element_frames_count + element_index - 1) </code> \n
+ *     <code> frame = element_index * (element_index + first_element_last_frame) </code> \n
  *     which after moving frame to the right,
  *     is equivalent to this <a href='https://en.wikipedia.org/wiki/Quadratic_formula'>quadratic equation</a>: \n
- *     <code> 1*element_index<sup>2</sup> + (first_element_frames_count - 1)*element_index + (-frame) = 0 </code> \n
+ *     <code> element_index<sup>2</sup> + first_element_last_frame*element_index - frame = 0 </code> \n
  *     <code> ax<sup>2</sup> + bx + c = 0 </code> \n
  *
  *     We solve this equation for element_index, which is x<sub>1</sub>. \n
@@ -511,7 +655,7 @@ void tguy_free(TrashGuyState *st) {
  *         x<sub>2</sub> (left side) is meaningless to us, valid indices/frames only reside on the right side) \n
  *     <code> x<sub>1</sub> = (-b + sqrt(b<sup>2</sup> - 4ac)) / 2a </code> \n
  *     but because c is always negative and a is always 1, we can rewrite it as: \n
- *     <code> x<sub>1</sub> = (sqrt(b<sup>2</sup> + 4c) - b) / 2 </code>, which is the final formula
+ *     <code> x<sub>1</sub> = (sqrt(b<sup>2</sup> + 4*frame) - b) / 2 </code>, which is the final formula
  *
  *  -# Simple arithmetic progression, with each next element number of frames increases by 2.
  *
@@ -526,54 +670,41 @@ void tguy_free(TrashGuyState *st) {
  */
 unsigned tguy_set_frame(TrashGuyState *restrict st, unsigned frame) {
     /*         a                        b                              c       */
-    /* (element_index)^2 + (first_element_frames_count - 1)element_index - frame = 0 */
+    /* (element_index)^2 + first_element_last_frame * element_index - frame = 0 */
     assert((ignored_"Frame is bigger than get_frames_count()", frame < st->max_frames));
     if (frame >= st->max_frames) return -1u;
     unsigned prev_frame = st->cur_frame;
     unsigned element_index;
-    unsigned first_element_frames_count = st->first_element_frames_count;
+    unsigned felf = st->first_element_last_frame;
     if (prev_frame == frame) return frame;
 
     if (prev_frame == frame - 1) {
-        element_index = st->next_element_index;
+        element_index = st->element_index + (!st->facing_right && st->pos == 1);
     } else {
-        /* unsigned a = 1; */
-        unsigned b = (first_element_frames_count - 1),
-                 c = frame,
-                 t = (b * b) + (4 * c);
-        element_index = ((unsigned)sqrt(t) - b) / 2;
+        element_index = TG_GET_ELEM_INDEX_FROM_FRAME(felf, frame);
     }
 
     /* number of frames needed to process element, see 2 */
-    unsigned frames_per_element = first_element_frames_count + (2 * element_index);
+    unsigned frames_per_element = TG_ELEMENT_FRAMES_COUNT(felf, element_index);
     /* index of the frame in the frame series (up to frames_per_element) */
-    unsigned sub_frame = (frame - get_first_frame_for_element(first_element_frames_count, element_index));
+    unsigned sub_frame = (frame - get_first_frame_for_element(felf, element_index));
     /* if we're in the first half frames we're moving right, otherwise left */
     unsigned frames_per_direction = (frames_per_element / 2);
     unsigned right = (sub_frame < frames_per_direction);
     /* TrashGuy index yields 0 twice, the difference is whether we're moving right or left */
     unsigned i = (right) ? sub_frame : frames_per_element - sub_frame - 1;
 
+    tguy_clear_field_delta(st, element_index, right);
+
     /* used to make set_frame faster by not setting same frame twice and to assert unset TrashGuyState */
     st->cur_frame = frame;
-    st->next_element_index = element_index + (i == 0 && !right);
     st->element_index = element_index;
     st->pos = i + 1;
     st->facing_right = right;
 
-    if (prev_frame != -1u && prev_frame == frame - 1) {
-        if (i != 0 && right) {
-            st->arena.data[i] = st->sprite_space;
-        } else {
-            st->arena.data[i + 2] = st->sprite_space;
-        }
-    } else {
-        /* if we're not moving right, then we're not drawing the n-th element because TrashGuy "carries" it */
-        tguy_clear_field(st, element_index + !right);
-    }
     /* don't overwrite the trash can when placing the trash-guy */
     st->arena.data[i + 1] = (right) ? st->sprite_right : st->sprite_left;
-    /* Draw the element TrashGuy carries if we're not right near the trash can */
+    /* Draw the element TrashGuy carries if we're not beside the trash can */
     if (!right && i != 0) {
         st->arena.data[i] = st->text.data[element_index];
     }
@@ -587,9 +718,9 @@ unsigned tguy_set_pos(TrashGuyState *st, unsigned sprite_pos, unsigned facing_ri
 
     if (element_index == st->text.len && (sprite_pos != 1 || !facing_right)) return -1u;
 
-    unsigned frames_per_element = st->first_element_frames_count + (2 * element_index);
+    unsigned frames_per_element = TG_ELEMENT_FRAMES_COUNT(st->first_element_last_frame, element_index);
     if (sprite_pos > frames_per_element / 2) return -1u;
-    unsigned frame = get_first_frame_for_element(st->first_element_frames_count, element_index);
+    unsigned frame = get_first_frame_for_element(st->first_element_last_frame, element_index);
 
     frame += facing_right ? sprite_pos - 1 : frames_per_element - sprite_pos;
     tguy_set_frame(st, frame);
@@ -619,10 +750,16 @@ size_t tguy_print(const TrashGuyState *st) { return tguy_fprint(st, stdout); }
 
 size_t tguy_sprint(const TrashGuyState *st, char *buf) {
     assert(st->cur_frame != (unsigned) -1);
+    /* arena views are read through locals, otherwise the base pointer is reloaded after every copy */
+    const TGStrView *views = st->arena.data;
+    const size_t arena_len = st->arena.len;
     char *start = buf;
-    for (size_t i = 0, flen = st->arena.len; i < flen; i++) {
-        TGStrView sv = st->arena.data[i];
-        for (size_t j = 0, slen = sv.len; j < slen; j++) { *buf++ = sv.str[j]; }
+    for (size_t i = 0; i < arena_len; i++) {
+        const TGStrView sv = views[i];
+        if (sv.len) {
+            memcpy(buf, sv.str, sv.len);
+            buf += sv.len;
+        }
     }
     *buf = '\0';
     return (size_t)(buf - start);
@@ -636,51 +773,25 @@ const TGStrView *tguy_get_arr(const TrashGuyState *st, size_t *len) {
 
 unsigned tguy_get_frames_count(const TrashGuyState *st) { return st->max_frames; }
 
-#define tg_max(a, b) ((a) > (b) ? (a) : (b))
-
 /**
- * If bsize is not set, then iterate over possible arena layout and
- * compute buf size big enough to keep any frame plus nul terminator
+ * Returns buffer size large enough to hold one frame including nul terminator,
+ * the size is computed by the constructor and cached in TrashGuyState::buf_size
  */
 size_t tguy_get_bsize(TrashGuyState *st) {
-    /* for nul terminator */
-    size_t sz = 1;
-    if (st->buf_size) return st->buf_size;
-    /* overall text length */
-    for (size_t i = 0, tlen = st->text.len; i < tlen; i++) {
-        /* element will be replaced with space (filler sprite) eventually
-         * by choosing the largest ensure the buffer is big enough */
-        sz += tg_max(st->text.data[i].len, st->sprite_space.len);
-    }
-    /* overall free space length */
-    sz += st->sprite_space.len * ((st->first_element_frames_count / 2) - 1);
-    sz += st->sprite_can.len;
-    sz += tg_max(st->sprite_right.len, st->sprite_left.len);
-
-    st->buf_size = sz;
-    return sz;
+    return st->buf_size;
 }
-
-#undef tg_max
 
 const char *tguy_get_string(TrashGuyState *st, size_t *len) {
     size_t plen;
-    if (st->output_str == NULL) {
-        st->output_str = malloc(tguy_get_bsize(st));
-    }
-    if (st->output_str == NULL) {
-        plen = 0;
-    } else {
-        plen = tguy_sprint(st, st->output_str);
-    }
+    plen = tguy_sprint(st, st->out_buf);
     if (len != NULL) *len = plen;
-    return st->output_str;
+    return st->out_buf;
 }
 
 unsigned tguy_get_first_frame_for_element(const TrashGuyState *st, unsigned element_index) {
-    return get_first_frame_for_element(st->first_element_frames_count, element_index);
+    return get_first_frame_for_element(st->first_element_last_frame, element_index);
 }
 
-unsigned tguy_get_version(void) {
-    return 1000000 * TGUY_VER_MAJOR + 1000 * TGUY_VER_MINOR + TGUY_VER_PATCH;
+unsigned long tguy_get_version(void) {
+    return (unsigned long)TGUY_VER_MAJOR << 16 | (unsigned long)TGUY_VER_MINOR << 8 | TGUY_VER_PATCH;
 }
