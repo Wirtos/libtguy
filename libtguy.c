@@ -109,6 +109,43 @@ typedef struct {
     size_t len; /**< length */
 } TGStrViewArr;
 
+
+#if defined(TGUY_USE_SPEED_OPT_MEMCPY) && TGUY_USE_SPEED_OPT_MEMCPY
+
+#define X(n) case n: return memcpy(dst, src, n)
+
+static inline void *tgstrv_memcpy(char *restrict dst, const char *restrict src, size_t len) {
+
+    switch (len) {
+        case 0: return dst;
+        X(1);
+        X(2);
+        X(3);
+        X(4);
+        X(5);
+        X(6);
+        X(7);
+        X(8);
+        X(9);
+        X(10);
+        X(11);
+        X(12);
+        X(13);
+        X(14);
+        X(15);
+        X(16);
+        default: return memcpy(dst, src, len);
+    }
+}
+
+#undef X
+
+#else
+#define tgstrv_memcpy memcpy
+#endif
+
+
+
 /**
  * @param[out] res  where to keep resulting TGStrView for str
  * @param str  string or NULL
@@ -126,31 +163,26 @@ static TGStrView *cstr2tgstrv_checked(TGStrView *res, const char *str, size_t le
     return res;
 }
 
-/* like cstr2tgstrv but for callers with valid len */
+/* for callers with valid len */
 static TGStrView *cstr2tgstrv(TGStrView *res, const char *str, size_t len) {
     res->str = str;
     res->len = len;
     return res;
 }
 
-static size_t strvarr_write(char str_out[], const TGStrView src[], size_t len) {
-    size_t plen = 0;
-    if (src == NULL) return 0;
-    for (size_t i = 0; i < len; i++) {
-        memcpy(&str_out[plen], src[i].str, src[i].len);
-        plen += src[i].len;
-    }
-    return plen;
+static const TGStrView *sprite_view(TGStrView *res, const char *str, size_t len) {
+    if (str == NULL) return NULL;
+    return cstr2tgstrv(res, str, (len == (size_t)-1) ? strlen(str) : len);
 }
 
-/* like strvarr_write, but also points dst views at the copied strings' memory in str_out */
+/* copies src views into str_out and points dst views at the copied strings' memory in str_out */
 static size_t strvarr_write_from_src(TGStrView *dst, char str_out[], const TGStrView src[], size_t len) {
     size_t off = 0;
     if (src == NULL) return 0;
     for (size_t i = 0; i < len; i++) {
         dst[i].len = src[i].len;
         dst[i].str = &str_out[off];
-        memcpy(&str_out[off], src[i].str, src[i].len);
+        tgstrv_memcpy(&str_out[off], src[i].str, src[i].len);
         off += src[i].len;
     }
     return off;
@@ -372,26 +404,31 @@ TGErr tguy_init_arr_ex(void *buf, size_t buf_size, size_t *required_size, const 
         char *str_mem = (char *) st + layout.extra_mem_off;
         str_mem += strvarr_write_from_src(st->text.data, str_mem, arr, len);
         st->sprite_right.str = str_mem;
-        str_mem += strvarr_write(str_mem, &sv_right, 1);
+        tgstrv_memcpy(str_mem, sv_right.str, sv_right.len);
+        str_mem += sv_right.len;
         st->sprite_left.str = str_mem;
-        str_mem += strvarr_write(str_mem, &sv_left, 1);
+        tgstrv_memcpy(str_mem, sv_left.str, sv_left.len);
+        str_mem += sv_left.len;
         st->sprite_can.str = str_mem;
-        str_mem += strvarr_write(str_mem, &sv_can, 1);
+        tgstrv_memcpy(str_mem, sv_can.str, sv_can.len);
+        str_mem += sv_can.len;
         st->sprite_space.str = str_mem;
-        (void) strvarr_write(str_mem, &sv_space, 1);
+        tgstrv_memcpy(str_mem, sv_space.str, sv_space.len);
     }
 
     /* init arena to 0th frame */
-    st->arena.data[0] = st->sprite_can;
-    st->arena.data[1] = st->sprite_right;
-    /* NULL terminator for tguy_get_arr() callers */
-    st->arena.data[st->arena.len] = (TGStrView){NULL, 0};
+    {
+        TGStrView *arena_data = st->arena.data;
+        arena_data[0] = st->sprite_can;
+        arena_data[1] = st->sprite_right;
+        /* NULL terminator for tguy_get_arr() callers */
+        arena_data[st->arena.len] = (TGStrView){NULL, 0};
 
-    for (size_t i = 0; i < spacing; i++) {
-        st->arena.data[2 + i] = st->sprite_space;
+        for (size_t i = 0; i < spacing; i++) {
+            arena_data[2 + i] = st->sprite_space;
+        }
+        memcpy(&arena_data[2 + spacing], st->text.data, sizeof(arena_data[0]) * len);
     }
-    memcpy(&st->arena.data[2 + spacing], &st->text.data[0], sizeof(st->arena.data[0]) * len);
-
     return TGERR_OK;
 }
 
@@ -591,10 +628,10 @@ TrashGuyState *tguy_from_utf8_ex(const char string[], size_t len, unsigned spaci
     }
 
     st = tguy_from_arr_ex(strarr, flen, spacing,
-                          sprite_space ? cstr2tgstrv(&sv_sprite_space, sprite_space, sprite_space_len) : NULL,
-                          sprite_can ? cstr2tgstrv(&sv_sprite_can, sprite_can, sprite_can_len) : NULL,
-                          sprite_right ? cstr2tgstrv(&sv_sprite_right, sprite_right, sprite_right_len) : NULL,
-                          sprite_left ? cstr2tgstrv(&sv_sprite_left, sprite_left, sprite_left_len) : NULL);
+                          sprite_view(&sv_sprite_space, sprite_space, sprite_space_len),
+                          sprite_view(&sv_sprite_can, sprite_can, sprite_can_len),
+                          sprite_view(&sv_sprite_right, sprite_right, sprite_right_len),
+                          sprite_view(&sv_sprite_left, sprite_left, sprite_left_len));
     free(strarr);
     return st;
 }
@@ -630,10 +667,10 @@ TrashGuyState *tguy_from_cstr_arr_ex(const char *const arr[], size_t len, unsign
     }
 
     st = tguy_from_arr_ex(svarr, len, spacing,
-                          sprite_space ? cstr2tgstrv_checked(&sv_sprite_space, sprite_space, sprite_space_len) : NULL,
-                          sprite_can ? cstr2tgstrv_checked(&sv_sprite_can, sprite_can, sprite_can_len) : NULL,
-                          sprite_right ? cstr2tgstrv_checked(&sv_sprite_right, sprite_right, sprite_right_len) : NULL,
-                          sprite_left ? cstr2tgstrv_checked(&sv_sprite_left, sprite_left, sprite_left_len) : NULL);
+                          sprite_view(&sv_sprite_space, sprite_space, sprite_space_len),
+                          sprite_view(&sv_sprite_can, sprite_can, sprite_can_len),
+                          sprite_view(&sv_sprite_right, sprite_right, sprite_right_len),
+                          sprite_view(&sv_sprite_left, sprite_left, sprite_left_len));
     free(svarr);
     return st;
 }
@@ -771,7 +808,6 @@ size_t tguy_fprint(const TrashGuyState *st, FILE *fp) {
 size_t tguy_print(const TrashGuyState *st) { return tguy_fprint(st, stdout); }
 
 size_t tguy_sprint(const TrashGuyState *st, char *buf) {
-    assert(st->cur_frame != (unsigned) -1);
     /* arena views are read through locals, otherwise the base pointer is reloaded after every copy */
     const TGStrView *views = st->arena.data;
     const size_t arena_len = st->arena.len;
@@ -779,7 +815,7 @@ size_t tguy_sprint(const TrashGuyState *st, char *buf) {
     for (size_t i = 0; i < arena_len; i++) {
         const TGStrView sv = views[i];
         if (sv.len) {
-            memcpy(buf, sv.str, sv.len);
+            tgstrv_memcpy(buf, sv.str, sv.len);
             buf += sv.len;
         }
     }
