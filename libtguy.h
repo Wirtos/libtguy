@@ -221,7 +221,7 @@ LIBTGUY_EXPORT void tguy_free(TrashGuyState *st);
  * @param frame        0 <= frame < tguy_get_frames_count()
  * @return             frame on success, -1 (UINT_MAX) on failure
  */
-LIBTGUY_EXPORT unsigned tguy_set_frame(TrashGuyState *restrict st, unsigned frame);
+LIBTGUY_EXPORT unsigned tguy_set_frame(TrashGuyState *st, unsigned frame);
 
 /**
  *  Sets the current frame for TrashGuyState from state components
