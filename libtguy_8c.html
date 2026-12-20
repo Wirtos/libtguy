@@ -144,8 +144,8 @@ static int&#160;</td><td class="memItemRight" valign="bottom"><b>tg_ckd_mul_inpl
 <tr class="memitem:a51d1006709c16d3f145036ddc263cc92" id="r_a51d1006709c16d3f145036ddc263cc92"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="structTGStrView.html">TGStrView</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a51d1006709c16d3f145036ddc263cc92">cstr2tgstrv_checked</a> (<a class="el" href="structTGStrView.html">TGStrView</a> *res, const char *str, size_t len)</td></tr>
 <tr class="memitem:ac960369f5380d3358fa079c3f23ede8a" id="r_ac960369f5380d3358fa079c3f23ede8a"><td class="memItemLeft" align="right" valign="top"><a id="ac960369f5380d3358fa079c3f23ede8a" name="ac960369f5380d3358fa079c3f23ede8a"></a>
 static <a class="el" href="structTGStrView.html">TGStrView</a> *&#160;</td><td class="memItemRight" valign="bottom"><b>cstr2tgstrv</b> (<a class="el" href="structTGStrView.html">TGStrView</a> *res, const char *str, size_t len)</td></tr>
-<tr class="memitem:a72ba1cca4c57dbdd32b460ddb91ae46f" id="r_a72ba1cca4c57dbdd32b460ddb91ae46f"><td class="memItemLeft" align="right" valign="top"><a id="a72ba1cca4c57dbdd32b460ddb91ae46f" name="a72ba1cca4c57dbdd32b460ddb91ae46f"></a>
-static size_t&#160;</td><td class="memItemRight" valign="bottom"><b>strvarr_write</b> (char str_out[], const <a class="el" href="structTGStrView.html">TGStrView</a> src[], size_t len)</td></tr>
+<tr class="memitem:a8e2a214e01489e8a317eb8e10d8f1ed2" id="r_a8e2a214e01489e8a317eb8e10d8f1ed2"><td class="memItemLeft" align="right" valign="top"><a id="a8e2a214e01489e8a317eb8e10d8f1ed2" name="a8e2a214e01489e8a317eb8e10d8f1ed2"></a>
+static const <a class="el" href="structTGStrView.html">TGStrView</a> *&#160;</td><td class="memItemRight" valign="bottom"><b>sprite_view</b> (<a class="el" href="structTGStrView.html">TGStrView</a> *res, const char *str, size_t len)</td></tr>
 <tr class="memitem:a8c3c3448b7421a12bca98b6bc6b3001f" id="r_a8c3c3448b7421a12bca98b6bc6b3001f"><td class="memItemLeft" align="right" valign="top"><a id="a8c3c3448b7421a12bca98b6bc6b3001f" name="a8c3c3448b7421a12bca98b6bc6b3001f"></a>
 static size_t&#160;</td><td class="memItemRight" valign="bottom"><b>strvarr_write_from_src</b> (<a class="el" href="structTGStrView.html">TGStrView</a> *dst, char str_out[], const <a class="el" href="structTGStrView.html">TGStrView</a> src[], size_t len)</td></tr>
 <tr class="memitem:a80331241c365544c474435e05d987580" id="r_a80331241c365544c474435e05d987580"><td class="memItemLeft" align="right" valign="top">static unsigned&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a80331241c365544c474435e05d987580">get_first_frame_for_element</a> (unsigned felf, unsigned element_index)</td></tr>
@@ -224,7 +224,7 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    ((felf) * (felf) + 4 * (frame))</div>
-</div><!-- fragment --><p>our quadratic expression's discriminant to solve for positive x (element_index) in quadratic expression: b^2 - 4ac, where a is 1 and c is -frame b^2 - 4(-c) -&gt; b^2 + 4c </p>
+</div><!-- fragment --><p>Discriminant of x^2 + bx - frame = 0 (a = 1, b = felf, c = -frame): b^2 - 4ac = b^2 - 4(1)(-frame) = b^2 + 4*frame </p>
 
 </div>
 </div>
@@ -289,7 +289,7 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">    ((elem_index) * ((elem_index) + (felf)))</div>
-</div><!-- fragment --><p>x - elem_index b - first element's last frame (felf) x^2 + bx - c = 0, where c is the frame x^2 + bx = c </p>
+</div><!-- fragment --><p>x - elem_index b - first element's last frame (felf) frame = x^2 + bx </p>
 
 </div>
 </div>
@@ -312,8 +312,8 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">     (((unsigned)sqrt(<a class="code hl_define" href="#a42d54148ddc19b1a8713fd2007901b7f">TG_ELEM_INDEX_DISCR</a>(felf, frame)) - (felf)) / 2)</div>
-<div class="ttc" id="alibtguy_8c_html_a42d54148ddc19b1a8713fd2007901b7f"><div class="ttname"><a href="#a42d54148ddc19b1a8713fd2007901b7f">TG_ELEM_INDEX_DISCR</a></div><div class="ttdeci">#define TG_ELEM_INDEX_DISCR(felf, frame)</div><div class="ttdef"><b>Definition</b> libtguy.c:58</div></div>
-</div><!-- fragment --><p>x - element index Solve for x: x = sqrt(discr) / 2 </p>
+<div class="ttc" id="alibtguy_8c_html_a42d54148ddc19b1a8713fd2007901b7f"><div class="ttname"><a href="#a42d54148ddc19b1a8713fd2007901b7f">TG_ELEM_INDEX_DISCR</a></div><div class="ttdeci">#define TG_ELEM_INDEX_DISCR(felf, frame)</div><div class="ttdef"><b>Definition</b> libtguy.c:55</div></div>
+</div><!-- fragment --><p>x - element index Positive root of the quadratic: x = (sqrt(discr) - felf) / 2 </p>
 
 </div>
 </div>
@@ -431,11 +431,11 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">res</td><td>where to keep resulting <a class="el" href="structTGStrView.html">TGStrView</a> for str </td></tr>
     <tr><td class="paramdir"></td><td class="paramname">str</td><td>string or NULL </td></tr>
-    <tr><td class="paramdir"></td><td class="paramname">len</td><td>str length or -1 if string is nul terminated </td></tr>
+    <tr><td class="paramdir"></td><td class="paramname">len</td><td>str length, or -1 for strlen </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>res or NULL if str is NULL </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>res </dd></dl>
 
 </div>
 </div>
@@ -545,7 +545,7 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
 </div><div class="memdoc">
 <p>Writes currently set TrashGuy frame to fp without newline </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">st</td><td>Valid <a class="el" href="structTrashGuyState.html">TrashGuyState</a> with frame set </td></tr>
+    <tr><td class="paramname">st</td><td>Valid <a class="el" href="structTrashGuyState.html">TrashGuyState</a> </td></tr>
     <tr><td class="paramname">fp</td><td>Valid FILE </td></tr>
   </table>
   </dd>
@@ -568,9 +568,9 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Deallocates memory used by a <a class="el" href="structTrashGuyState.html">TrashGuyState</a>, does nothing if pointer is NULL </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Frees a heap-allocated <a class="el" href="structTrashGuyState.html">TrashGuyState</a> created by a constructor. Does nothing for NULL or for states initialized in caller-provided storage with tguy_init_arr_*. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">st</td><td>Valid <a class="el" href="structTrashGuyState.html">TrashGuyState</a> * or NULL </td></tr>
+    <tr><td class="paramname">st</td><td><a class="el" href="structTrashGuyState.html">TrashGuyState</a> pointer returned by a constructor, or NULL </td></tr>
   </table>
   </dd>
 </dl>
@@ -608,7 +608,7 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd></dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><a class="el" href="structTrashGuyState.html">TrashGuyState</a> * or NULL on failure, must be freed with <a class="el" href="libtguy_8h.html#a88bd4e984ab1e44b2a771c1ab56d1579">tguy_free()</a> after use </dd></dl>
 
 </div>
 </div>
@@ -680,18 +680,18 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
     <tr><td class="paramname">arr</td><td>Array of nul-terminated C strings, in case of NULL, acts like empty array and len is set as 0 </td></tr>
     <tr><td class="paramname">len</td><td>Number of elements in array </td></tr>
     <tr><td class="paramname">spacing</td><td>Number of space sprites to be placed between the TrashGuy sprite and fist element initially </td></tr>
-    <tr><td class="paramname">sprite_space</td><td>Sprite to be used as empty space </td></tr>
-    <tr><td class="paramname">sprite_space_len</td><td>Number of bytes for sprite_space </td></tr>
-    <tr><td class="paramname">sprite_can</td><td>Sprite to be used as trash can </td></tr>
-    <tr><td class="paramname">sprite_can_len</td><td>Number of bytes for sprite_can </td></tr>
-    <tr><td class="paramname">sprite_right</td><td>Sprite to be used when TrashGuy moves right </td></tr>
-    <tr><td class="paramname">sprite_right_len</td><td>Number of bytes for sprite_right </td></tr>
-    <tr><td class="paramname">sprite_left</td><td>Sprite to be used when TrashGuy moves left </td></tr>
-    <tr><td class="paramname">sprite_left_len</td><td>Number of bytes for sprite_left </td></tr>
+    <tr><td class="paramname">sprite_space</td><td>Sprite to be used as empty space, if NULL default one is used </td></tr>
+    <tr><td class="paramname">sprite_space_len</td><td>Number of bytes for sprite_space, if -1, then strlen will be used </td></tr>
+    <tr><td class="paramname">sprite_can</td><td>Sprite to be used as trash can, if NULL default one is used </td></tr>
+    <tr><td class="paramname">sprite_can_len</td><td>Number of bytes for sprite_can, if -1, then strlen will be used </td></tr>
+    <tr><td class="paramname">sprite_right</td><td>Sprite to be used when TrashGuy moves right, if NULL default one is used </td></tr>
+    <tr><td class="paramname">sprite_right_len</td><td>Number of bytes for sprite_right, if -1, then strlen will be used </td></tr>
+    <tr><td class="paramname">sprite_left</td><td>Sprite to be used when TrashGuy moves left, if NULL default one is used </td></tr>
+    <tr><td class="paramname">sprite_left_len</td><td>Number of bytes for sprite_left, if -1, then strlen will be used </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd></dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><a class="el" href="structTrashGuyState.html">TrashGuyState</a> * or NULL on failure, must be freed with <a class="el" href="libtguy_8h.html#a88bd4e984ab1e44b2a771c1ab56d1579">tguy_free()</a> after use </dd></dl>
 
 </div>
 </div>
@@ -718,7 +718,7 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Creates new TrashGuysState from valid utf-8 string, where each grapheme cluster is made into an element to dump </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Creates new TrashGuysState from valid utf-8 string, where each grapheme cluster (or code point without a grapheme backend) is made into an element to dump </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">string</td><td>Valid utf-8 string, in case of NULL, acts like empty string and len is set as 0 </td></tr>
     <tr><td class="paramname">len</td><td>Number of bytes string has, if -1, then strlen will be used </td></tr>
@@ -726,7 +726,7 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd><a class="el" href="structTrashGuyState.html">TrashGuyState</a> * or NULL on allocation failure, must be freed with <a class="el" href="libtguy_8h.html#a88bd4e984ab1e44b2a771c1ab56d1579">tguy_free()</a> after use </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><a class="el" href="structTrashGuyState.html">TrashGuyState</a> * or NULL on failure, must be freed with <a class="el" href="libtguy_8h.html#a88bd4e984ab1e44b2a771c1ab56d1579">tguy_free()</a> after use </dd></dl>
 
 </div>
 </div>
@@ -748,9 +748,9 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Returns read-only array view of current TrashGuy frame: <a class="el" href="structTGStrView.html">TGStrView</a>[]{ {"t",1}, {"e",1}, {"ї",2}, {"s",1}, {"t",1}, {NULL,0} } </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Returns read-only array view of current TrashGuy frame. The array contains all arena slots (trash can, TrashGuy sprite, spacing, and element views) followed by a {NULL, 0} sentinel. Text elements are views as well, e.g. "teїst" yields {"t",1}, {"e",1}, {"ї",2}, {"s",1}, {"t",1}. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">st</td><td>Valid <a class="el" href="structTrashGuyState.html">TrashGuyState</a> with frame set </td></tr>
+    <tr><td class="paramname">st</td><td>Valid <a class="el" href="structTrashGuyState.html">TrashGuyState</a> </td></tr>
     <tr><td class="paramname">[out,optional]</td><td>len Length of the returned array, excluding NULL terminator </td></tr>
   </table>
   </dd>
@@ -894,14 +894,14 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Return read-only pointer to utf-8 encoded null terminated string containing current set frame. Does NOT need to be freed manually, is freed by <a class="el" href="libtguy_8h.html#a88bd4e984ab1e44b2a771c1ab56d1579">tguy_free()</a> later. Roughly equivalent to buf = malloc(tguy_get_bsize(st)) + tguy_sprint(st, buf) </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Returns read-only pointer to a nul-terminated string containing the current frame. The string is stored in the state's internal buffer and must not be freed manually. Its contents are overwritten by the next <a class="el" href="libtguy_8h.html#a6687b60eb3a74f8b75bcaeb6fc381b02">tguy_get_string()</a> call on the same state. Equivalent to writing the frame into a buffer of size tguy_get_bsize(st) with <a class="el" href="libtguy_8h.html#ab4d2ca69449abebc5d095139f8179c08">tguy_sprint()</a>. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">st</td><td>Valid <a class="el" href="structTrashGuyState.html">TrashGuyState</a> with frame set </td></tr>
-    <tr><td class="paramname">[out,optional]</td><td>len Length of the returned string in bytes </td></tr>
+    <tr><td class="paramname">st</td><td>Valid <a class="el" href="structTrashGuyState.html">TrashGuyState</a> </td></tr>
+    <tr><td class="paramname">[out,optional]</td><td>len Length of the returned string in bytes, excluding the nul terminator </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd></dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>Pointer to the state's internal nul-terminated frame string </dd></dl>
 
 </div>
 </div>
@@ -939,7 +939,7 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
 </div><div class="memdoc">
 <p>Writes currently set TrashGuy frame to stdout without newline </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">st</td><td>Valid <a class="el" href="structTrashGuyState.html">TrashGuyState</a> with frame set </td></tr>
+    <tr><td class="paramname">st</td><td>Valid <a class="el" href="structTrashGuyState.html">TrashGuyState</a> </td></tr>
   </table>
   </dd>
 </dl>
@@ -989,7 +989,7 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
 <li><code> boundary &lt;= (boundary + sub_frame) &lt; boundary + frames_per_element </code>, <br  />
  thus <code> sub_frame = frame - boundary </code></li>
 <li>we spend the same number of frames moving left/right, if <code> sub_frame &lt; (total / 2) </code> -&gt; right, else -&gt; left</li>
-<li>index i within the arena is computed as <code> sub_frame % (total / 2) </code> </li>
+<li>index i within the arena is <code> sub_frame </code> while moving right and <code> frames_per_element - sub_frame - 1 </code> while moving left </li>
 </ol>
 
 </div>
@@ -1051,7 +1051,7 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>frame on success, -1 (UINT_MAX) on failure </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>frame on success, -1 (UINT_MAX) on failure (unrepresentable values for state) </dd></dl>
 
 </div>
 </div>

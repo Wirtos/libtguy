@@ -25,7 +25,7 @@ var libtguy_8h =
     [ "tguy_get_version", "libtguy_8h.html#a824d54b070382abd8b56ec93cd588d78", null ],
     [ "tguy_init_arr_ex", "libtguy_8h.html#a71e1983ecd71d2fc6f72a3a6b10c2c20", null ],
     [ "tguy_print", "libtguy_8h.html#aa1cbabbd23ce8a8aacf5b7db5890fd15", null ],
-    [ "tguy_set_frame", "libtguy_8h.html#a44cc6b4613603db35f793c01968ce9ef", null ],
+    [ "tguy_set_frame", "libtguy_8h.html#a988d86dd84ed0809c6c202e2ffacfcca", null ],
     [ "tguy_set_pos", "libtguy_8h.html#a63c77581cd24f59a265768fa6bec3f1a", null ],
     [ "tguy_sprint", "libtguy_8h.html#ab4d2ca69449abebc5d095139f8179c08", null ]
 ];
