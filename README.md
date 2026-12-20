@@ -8,8 +8,8 @@ include(FetchContent)
 FetchContent_Declare(
     TGuy
     GIT_REPOSITORY https://github.com/Wirtos/libtguy
-    GIT_TAG 0.18.1
-    FIND_PACKAGE_ARGS 0.18.1
+    GIT_TAG v0.20.1
+    FIND_PACKAGE_ARGS 0.20.1
 )
 FetchContent_MakeAvailable(TGuy)
 target_link_libraries(myexe PRIVATE TGuy::TGuy)
@@ -66,6 +66,7 @@ cmake --build build --target install
 - Libraries, headers and cmake config files will be installed to `install/`
 - To build doxygen documentation, add `-DTGUY_BUILD_DOCS=ON` when configuring
 - To build libtguy as a shared library, add `-DBUILD_SHARED_LIBS=ON`
+- To build with smaller and slower memcpy (used in minimal wasm build), add `-TGUY_USE_SPEED_OPT_MEMCPY`
 - You can select unicode grapheme backend using `-DTGUY_UNICODE_LIBRARY=`:
 - - `utf8proc` - around 350kb in size, stable and feature-complete unicode library
 - - `wgrapheme` - minimal 22kb library, still under development, but should produce exactly the same results as `utf8proc`

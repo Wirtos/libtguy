@@ -17,7 +17,7 @@
 /**MINOR*/
 #define TGUY_VER_MINOR 20
 /**PATCH*/
-#define TGUY_VER_PATCH 0
+#define TGUY_VER_PATCH 1
 
 /**@}*/
 
@@ -69,10 +69,10 @@ typedef struct TrashGuyState TrashGuyState;
  *
  * size_t required_size;
  * union { TrashGuyStateAlignmentType align; char buf[1024]; } tgbuf;
+ * tguy_init_arr_ex(tgbuf.buf, sizeof(tgbuf.buf), &required_size, ...);
  * or
- * alignas(TrashGuyStateAlignmentType) char buf[1024] tgbuf;
- *
- * tguy_init_arr_ex(&tgbuf, sizeof(tgbuf.buf), &required_size, ...);
+ * alignas(TrashGuyStateAlignmentType) char buf[1024];
+ * tguy_init_arr_ex(buf, sizeof(buf), &required_size, ...);
  *
  */
 typedef TGStrView TrashGuyStateAlignmentType;
@@ -90,13 +90,13 @@ typedef enum {
  * Initializes a TrashGuyState in a caller-provided buffer from an array of TGStrView.
  * If buf is NULL or too small, returns TGERR_INSUFFICIENT_BUFFER and writes the
  * required_size when it is not NULL. If arr is NULL len is treated as 0.
- * A NULL sprite view selects the default sprite.
+ * A NULL sprite pointer selects the default sprite.
  * @param buf           Properly aligned storage for the state, or NULL to query the required size
  * @param buf_size      Size of buf in bytes
  * @param required_size Optional output for the required buffer size when buf is NULL or too small
  * @param arr           Array of string views, each one a separate element to process
  * @param len           Number of elements in arr
- * @param spacing       Number of space sprites initially placed before the first element
+ * @param spacing       Number of space sprites to be placed between the TrashGuy sprite and fist element initially
  * @param sprite_space  Sprite used for empty space, or NULL for the default
  * @param sprite_can    Sprite used for the trash can, or NULL for the default
  * @param sprite_right  Sprite used when moving right, or NULL for the default
@@ -106,7 +106,7 @@ typedef enum {
  * @return              TGERR_OK on success, TGERR_INVALID_ARGUMENT for invalid or unrepresentable
  *                      input, or TGERR_INSUFFICIENT_BUFFER when buf is NULL or too small
  */
-LIBTGUY_EXPORT TGErr tguy_init_arr_ex(void *buf, size_t buf_size, size_t required_size[1], const TGStrView *arr, size_t len, unsigned spacing,
+LIBTGUY_EXPORT TGErr tguy_init_arr_ex(void *buf, size_t buf_size, size_t *required_size, const TGStrView *arr, size_t len, unsigned spacing,
 const TGStrView *sprite_space, const TGStrView *sprite_can, const TGStrView *sprite_right, const TGStrView *sprite_left,
 int copy_strings);
 
@@ -121,7 +121,7 @@ int copy_strings);
  * @param sprite_left  Sprite to be used when TrashGuy moves left
  * @param keep_strings If set to false function won't make a copy of all strings in passed TGStrView
  *  and will instead rely on caller to preserve those strings until tguy_free is called
- * @return             TrashGuyState * or NULL on allocation failure, must be freed with tguy_free() after use
+ * @return             TrashGuyState * or NULL on failure, must be freed with tguy_free() after use
  */
 LIBTGUY_EXPORT TrashGuyState *tguy_from_arr_ex_2(const TGStrView *arr, size_t len, unsigned spacing,
     const TGStrView *sprite_space, const TGStrView *sprite_can, const TGStrView *sprite_right, const TGStrView *sprite_left,
@@ -136,7 +136,7 @@ LIBTGUY_EXPORT TrashGuyState *tguy_from_arr_ex_2(const TGStrView *arr, size_t le
  * @param sprite_can   Sprite to be used as trash can
  * @param sprite_right Sprite to be used when TrashGuy moves right
  * @param sprite_left  Sprite to be used when TrashGuy moves left
- * @return             TrashGuyState * or NULL on allocation failure, must be freed with tguy_free() after use
+ * @return             TrashGuyState * or NULL on failure, must be freed with tguy_free() after use
  */
 LIBTGUY_EXPORT TrashGuyState *tguy_from_arr_ex(const TGStrView *arr, size_t len, unsigned spacing,
     const TGStrView *sprite_space, const TGStrView *sprite_can, const TGStrView *sprite_right, const TGStrView *sprite_left);
@@ -146,24 +146,25 @@ LIBTGUY_EXPORT TrashGuyState *tguy_from_arr_ex(const TGStrView *arr, size_t len,
  * @param arr          Array of string containers, each one is a separate element for TrashGuy to dump to the bin
  * @param len          Number of string containers
  * @param spacing      Number of space sprites to be placed between the TrashGuy sprite and fist element initially
- * @return             TrashGuyState * or NULL on allocation failure, must be freed with tguy_free() after use
+ * @return             TrashGuyState * or NULL on failure, must be freed with tguy_free() after use
  */
 LIBTGUY_EXPORT TrashGuyState *tguy_from_arr(const TGStrView *arr, size_t len, unsigned spacing);
 
 /**
- *  Creates new TrashGuysState from a utf-8 string, where each grapheme cluster is made into an element to dump
+ *  Creates new TrashGuysState from a utf-8 string, where each grapheme cluster (or code point without a
+ *  grapheme backend) is made into an element to dump
  * @param string            Valid utf-8 string, in case of NULL, acts like empty string and len is set as 0
  * @param len               Number of bytes string has, if -1, then strlen will be used
  * @param spacing           Number of space sprites to be placed between the TrashGuy sprite and fist element initially
- * @param sprite_space      Sprite to be used as empty space
- * @param sprite_space_len  Number of bytes for sprite_space
- * @param sprite_can        Sprite to be used as trash can
- * @param sprite_can_len    Number of bytes for sprite_can
- * @param sprite_right      Sprite to be used when TrashGuy moves right
- * @param sprite_right_len  Number of bytes for sprite_right
- * @param sprite_left       Sprite to be used when TrashGuy moves left
- * @param sprite_left_len   Number of bytes for sprite_left
- * @return TrashGuyState * or NULL on allocation failure, must be freed with tguy_free() after use
+ * @param sprite_space      Sprite to be used as empty space, if NULL default one is used
+ * @param sprite_space_len  Number of bytes for sprite_space, if -1, then strlen will be used
+ * @param sprite_can        Sprite to be used as trash can, if NULL default one is used
+ * @param sprite_can_len    Number of bytes for sprite_can, if -1, then strlen will be used
+ * @param sprite_right      Sprite to be used when TrashGuy moves right, if NULL default one is used
+ * @param sprite_right_len  Number of bytes for sprite_right, if -1, then strlen will be used
+ * @param sprite_left       Sprite to be used when TrashGuy moves left, if NULL default one is used
+ * @param sprite_left_len   Number of bytes for sprite_left, if -1, then strlen will be used
+ * @return                  TrashGuyState * or NULL on failure, must be freed with tguy_free() after use
  */
 LIBTGUY_EXPORT TrashGuyState *tguy_from_utf8_ex(const char *string, size_t len, unsigned spacing,
     const char *sprite_space, size_t sprite_space_len,
@@ -172,11 +173,12 @@ LIBTGUY_EXPORT TrashGuyState *tguy_from_utf8_ex(const char *string, size_t len, 
     const char *sprite_left, size_t sprite_left_len);
 
 /**
- *  Creates new TrashGuysState from valid utf-8 string, where each grapheme cluster is made into an element to dump
+ *  Creates new TrashGuysState from valid utf-8 string, where each grapheme cluster (or code point without a
+ *  grapheme backend) is made into an element to dump
  * @param string       Valid utf-8 string, in case of NULL, acts like empty string and len is set as 0
  * @param len          Number of bytes string has, if -1, then strlen will be used
  * @param spacing      Number of space sprites to be placed between the TrashGuy sprite and fist element initially
- * @return             TrashGuyState * or NULL on allocation failure, must be freed with tguy_free() after use
+ * @return             TrashGuyState * or NULL on failure, must be freed with tguy_free() after use
  */
 LIBTGUY_EXPORT TrashGuyState *tguy_from_utf8(const char string[], size_t len, unsigned spacing);
 
@@ -184,15 +186,15 @@ LIBTGUY_EXPORT TrashGuyState *tguy_from_utf8(const char string[], size_t len, un
  * @param arr               Array of nul-terminated C strings, in case of NULL, acts like empty array and len is set as 0
  * @param len               Number of elements in array
  * @param spacing           Number of space sprites to be placed between the TrashGuy sprite and fist element initially
- * @param sprite_space      Sprite to be used as empty space
- * @param sprite_space_len  Number of bytes for sprite_space
- * @param sprite_can        Sprite to be used as trash can
- * @param sprite_can_len    Number of bytes for sprite_can
- * @param sprite_right      Sprite to be used when TrashGuy moves right
- * @param sprite_right_len  Number of bytes for sprite_right
- * @param sprite_left       Sprite to be used when TrashGuy moves left
- * @param sprite_left_len   Number of bytes for sprite_left
- * @return
+ * @param sprite_space      Sprite to be used as empty space, if NULL default one is used
+ * @param sprite_space_len  Number of bytes for sprite_space, if -1, then strlen will be used
+ * @param sprite_can        Sprite to be used as trash can, if NULL default one is used
+ * @param sprite_can_len    Number of bytes for sprite_can, if -1, then strlen will be used
+ * @param sprite_right      Sprite to be used when TrashGuy moves right, if NULL default one is used
+ * @param sprite_right_len  Number of bytes for sprite_right, if -1, then strlen will be used
+ * @param sprite_left       Sprite to be used when TrashGuy moves left, if NULL default one is used
+ * @param sprite_left_len   Number of bytes for sprite_left, if -1, then strlen will be used
+ * @return                  TrashGuyState * or NULL on failure, must be freed with tguy_free() after use
  */
 LIBTGUY_EXPORT TrashGuyState *tguy_from_cstr_arr_ex(const char *const arr[], size_t len, unsigned spacing,
     const char *sprite_space, size_t sprite_space_len,
@@ -202,16 +204,17 @@ LIBTGUY_EXPORT TrashGuyState *tguy_from_cstr_arr_ex(const char *const arr[], siz
 
 
 /**
- * @param arr               Array of nul-terminated C strings, in case of NULL, acts like empty array and len is set as 0
- * @param len               Number of elements in array
- * @param spacing           Number of space sprites to be placed between the TrashGuy sprite and fist element initially
- * @return
+ * @param arr      Array of nul-terminated C strings, in case of NULL, acts like empty array and len is set as 0
+ * @param len      Number of elements in array
+ * @param spacing  Number of space sprites to be placed between the TrashGuy sprite and fist element initially
+ * @return         TrashGuyState * or NULL on failure, must be freed with tguy_free() after use
  */
 LIBTGUY_EXPORT TrashGuyState *tguy_from_cstr_arr(const char *const arr[], size_t len, unsigned spacing);
 
 /**
- *  Deallocates memory used by a TrashGuyState, does nothing if pointer is NULL
- * @param st           Valid TrashGuyState * or NULL
+ *  Frees a heap-allocated TrashGuyState created by a constructor.
+ *  Does nothing for NULL or for states initialized in caller-provided storage with tguy_init_arr_*.
+ * @param st           TrashGuyState pointer returned by a constructor, or NULL
  */
 LIBTGUY_EXPORT void tguy_free(TrashGuyState *st);
 
@@ -219,9 +222,9 @@ LIBTGUY_EXPORT void tguy_free(TrashGuyState *st);
  *  Sets the current frame for TrashGuyState
  * @param st           Valid TrashGuyState *
  * @param frame        0 <= frame < tguy_get_frames_count()
- * @return             frame on success, -1 (UINT_MAX) on failure
+ * @return             frame on success, -1 (UINT_MAX) if frame is out of range
  */
-LIBTGUY_EXPORT unsigned tguy_set_frame(TrashGuyState *restrict st, unsigned frame);
+LIBTGUY_EXPORT unsigned tguy_set_frame(TrashGuyState *st, unsigned frame);
 
 /**
  *  Sets the current frame for TrashGuyState from state components
@@ -252,7 +255,7 @@ LIBTGUY_EXPORT unsigned tguy_set_frame(TrashGuyState *restrict st, unsigned fram
  * @param sprite_pos    Position within the arena, 0 < sprite_pos < tguy_get_arr().len
  * @param facing_right  Whether sprite should be facing right, otherwise left carrying the element
  * @param element_index Index of the element that's currently being processed, see tguy_get_first_frame_for_element()
- * @return              frame on success, -1 (UINT_MAX) on failure
+ * @return              frame on success, -1 (UINT_MAX) on failure (unrepresentable values for state)
  */
 LIBTGUY_EXPORT unsigned tguy_set_pos(TrashGuyState *st, unsigned sprite_pos, unsigned facing_right,
     unsigned element_index);
@@ -278,7 +281,7 @@ LIBTGUY_EXPORT unsigned tguy_get_frames_count(const TrashGuyState *st);
 
 /**
  *  Writes currently set TrashGuy frame to fp without newline
- * @param st           Valid TrashGuyState with frame set
+ * @param st           Valid TrashGuyState
  * @param fp           Valid FILE
  * @return             Number of bytes written
  */
@@ -286,14 +289,14 @@ LIBTGUY_EXPORT size_t tguy_fprint(const TrashGuyState *st, FILE *fp);
 
 /**
  *  Writes currently set TrashGuy frame to stdout without newline
- * @param st           Valid TrashGuyState with frame set
+ * @param st           Valid TrashGuyState
  * @return             Number of bytes written
  */
 LIBTGUY_EXPORT size_t tguy_print(const TrashGuyState *st);
 
 /**
  *  Writes currently set TrashGuy frame to buffer and appends nul terminator
- * @param st           Valid TrashGuyState with frame set
+ * @param st           Valid TrashGuyState
  * @param buf          Buffer at least tguy_get_bsize() bytes large
  * @return             Number of bytes written, excluding the nul terminator
  */
@@ -307,20 +310,23 @@ LIBTGUY_EXPORT size_t tguy_sprint(const TrashGuyState *st, char buf[]);
 LIBTGUY_EXPORT size_t tguy_get_bsize(TrashGuyState *st);
 
 /**
- *  Returns read-only array view of current TrashGuy frame: TGStrView[]{ {"t",1}, {"e",1}, {"ї",2}, {"s",1}, {"t",1}, {NULL,0} }
- * @param st           Valid TrashGuyState with frame set
+ *  Returns read-only array view of current TrashGuy frame. The array contains all arena slots
+ *  (trash can, TrashGuy sprite, spacing, and element views) followed by a {NULL, 0} sentinel.
+ *  Text elements are views as well, e.g. "teїst" yields {"t",1}, {"e",1}, {"ї",2}, {"s",1}, {"t",1}.
+ * @param st           Valid TrashGuyState
  * @param[out,optional] len     Length of the returned array, excluding NULL terminator
- * @return             Array of const TGStrView,  terminated with TGStrView.str == NULL
+ * @return             Array of const TGStrView, terminated with TGStrView.str == NULL
  */
 LIBTGUY_EXPORT const TGStrView *tguy_get_arr(const TrashGuyState *st, size_t *len);
 
 /**
- *  Return read-only pointer to utf-8 encoded null terminated string containing current set frame.
- *  Does NOT need to be freed manually, is freed by tguy_free() later.
- *  Roughly equivalent to buf = malloc(tguy_get_bsize(st)) + tguy_sprint(st, buf)
- * @param st          Valid TrashGuyState with frame set
- * @param[out,optional] len    Length of the returned string in bytes
- * @return
+ *  Returns read-only pointer to a nul-terminated string containing the current frame.
+ *  The string is stored in the state's internal buffer and must not be freed manually.
+ *  Its contents are overwritten by the next tguy_get_string() call on the same state.
+ *  Equivalent to writing the frame into a buffer of size tguy_get_bsize(st) with tguy_sprint().
+ * @param st          Valid TrashGuyState
+ * @param[out,optional] len    Length of the returned string in bytes, excluding the nul terminator
+ * @return            Pointer to the state's internal nul-terminated frame string
  */
 LIBTGUY_EXPORT const char *tguy_get_string(TrashGuyState *st, size_t *len);
 

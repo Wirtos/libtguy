@@ -22,6 +22,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 option(BUILD_SHARED_LIBS "Build libtguy as dynamic library" OFF)
 option(TGUY_BUILD_DOCS "Build doxygen docs" OFF)
+option(TGUY_USE_SPEED_OPT_MEMCPY "Use inlined memcpy optimized for small string views" ON)
 option(TGUY_USE_UTF8PROC "Use utf8proc library for full unicode support. Legacy, use options available in TGUY_UNICODE_LIBRARY instead" OFF)
 set(TGUY_UNICODE_LIBRARY "utf8proc" CACHE STRING
     "Select a unicode support backend")
@@ -55,6 +56,7 @@ set_target_properties(${PROJECT_NAME}
 target_compile_definitions(${PROJECT_NAME}
     PRIVATE
     LIBTGUY_EXPORTS
+    TGUY_USE_SPEED_OPT_MEMCPY=$<BOOL:${TGUY_USE_SPEED_OPT_MEMCPY}>
 )
 
 if (BUILD_SHARED_LIBS)

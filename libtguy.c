@@ -39,8 +39,7 @@
 /**
  * x - elem_index
  * b - first element's last frame (felf)
- * x^2 + bx - c = 0, where c is the frame
- * x^2 + bx = c
+ * frame = x^2 + bx
  */
 #define TG_FIRST_FRAME_FOR_ELEMENT(felf, elem_index) \
     ((elem_index) * ((elem_index) + (felf)))
@@ -50,18 +49,16 @@
     ((felf) + 1 + (2 * (elem_index)))
 
 /**
- * our quadratic expression's discriminant
- * to solve for positive x (element_index) in quadratic expression:
- * b^2 - 4ac, where a is 1 and c is -frame
- * b^2 - 4(-c) -> b^2 + 4c
+ * Discriminant of x^2 + bx - frame = 0 (a = 1, b = felf, c = -frame):
+ * b^2 - 4ac = b^2 - 4(1)(-frame) = b^2 + 4*frame
  */
 #define TG_ELEM_INDEX_DISCR(felf, frame) \
     ((felf) * (felf) + 4 * (frame))
 
 /**
  * x - element index
- * Solve for x:
- * x = sqrt(discr) / 2
+ * Positive root of the quadratic:
+ * x = (sqrt(discr) - felf) / 2
  */
 #define TG_GET_ELEM_INDEX_FROM_FRAME(felf, frame) \
      (((unsigned)sqrt(TG_ELEM_INDEX_DISCR(felf, frame)) - (felf)) / 2)
@@ -105,15 +102,52 @@ static inline int tg_ckd_mul_inpl(size_t *r, size_t b) { return tg_ckd_mul(r, *r
  * Array of TGStrViews
  */
 typedef struct {
-    TGStrView *data; /**< array of size len */
+    TGStrView *data; /**< array len */
     size_t len; /**< length */
 } TGStrViewArr;
 
+
+#if defined(TGUY_USE_SPEED_OPT_MEMCPY) && TGUY_USE_SPEED_OPT_MEMCPY
+
+#define X(n) case n: return memcpy(dst, src, n)
+
+static inline void *tgstrv_memcpy(char *restrict dst, const char *restrict src, size_t len) {
+
+    switch (len) {
+        case 0: return dst;
+        X(1);
+        X(2);
+        X(3);
+        X(4);
+        X(5);
+        X(6);
+        X(7);
+        X(8);
+        X(9);
+        X(10);
+        X(11);
+        X(12);
+        X(13);
+        X(14);
+        X(15);
+        X(16);
+        default: return memcpy(dst, src, len);
+    }
+}
+
+#undef X
+
+#else
+#define tgstrv_memcpy memcpy
+#endif
+
+
+
 /**
  * @param[out] res  where to keep resulting TGStrView for str
- * @param str  string or NULL
- * @param len  str length or -1 if string is nul terminated
- * @return res or NULL if str is NULL
+ * @param str       string or NULL
+ * @param len       str length, or -1 for strlen
+ * @return          res
  */
 static TGStrView *cstr2tgstrv_checked(TGStrView *res, const char *str, size_t len) {
     if (str == NULL) {
@@ -126,31 +160,26 @@ static TGStrView *cstr2tgstrv_checked(TGStrView *res, const char *str, size_t le
     return res;
 }
 
-/* like cstr2tgstrv but for callers with valid len */
+/* for callers with valid len */
 static TGStrView *cstr2tgstrv(TGStrView *res, const char *str, size_t len) {
     res->str = str;
     res->len = len;
     return res;
 }
 
-static size_t strvarr_write(char str_out[], const TGStrView src[], size_t len) {
-    size_t plen = 0;
-    if (src == NULL) return 0;
-    for (size_t i = 0; i < len; i++) {
-        memcpy(&str_out[plen], src[i].str, src[i].len);
-        plen += src[i].len;
-    }
-    return plen;
+static const TGStrView *sprite_view(TGStrView *res, const char *str, size_t len) {
+    if (str == NULL) return NULL;
+    return cstr2tgstrv(res, str, (len == (size_t)-1) ? strlen(str) : len);
 }
 
-/* like strvarr_write, but also points dst views at the copied strings' memory in str_out */
+/* copies src views into str_out and points dst views at the copied strings' memory in str_out */
 static size_t strvarr_write_from_src(TGStrView *dst, char str_out[], const TGStrView src[], size_t len) {
     size_t off = 0;
     if (src == NULL) return 0;
     for (size_t i = 0; i < len; i++) {
         dst[i].len = src[i].len;
         dst[i].str = &str_out[off];
-        memcpy(&str_out[off], src[i].str, src[i].len);
+        tgstrv_memcpy(&str_out[off], src[i].str, src[i].len);
         off += src[i].len;
     }
     return off;
@@ -169,16 +198,17 @@ struct TrashGuyState {
               sprite_can, /**< trash can sprite */
               sprite_space; /**< empty space sprite */
     TGStrViewArr text; /**< elements for TrashGuy to process, each one can contain one or more characters */
-    TGStrViewArr arena; /**< array where we place current element */
+    TGStrViewArr arena; /**< current frame views (sprites, spacing, and text) */
     unsigned first_element_last_frame; /**< last frame index for the first element */
-    unsigned cur_frame; /**< current frame set, initially UINT_MAX */
+    unsigned cur_frame; /**< current frame set, initially 0 */
     unsigned max_frames; /**< number of frames animation takes to complete -> 0 <= frame < max_frames */
     unsigned pos;
     unsigned facing_right;
     unsigned element_index;
     unsigned flags;
-    char *out_buf;
+    unsigned reserved;
     size_t buf_size; /**< computed size of the buffer to store one frame as string representation */
+    char *out_buf;
     TGStrView views_mem[]; /**< array of allocated views which are later distributed among fields */
 };
 
@@ -359,12 +389,12 @@ TGErr tguy_init_arr_ex(void *buf, size_t buf_size, size_t *required_size, const 
 
     if (!copy_strings) {
         /* copy user-provided string view array into text array */
-        /* user will need to make sure each string in string view is valid until free is called */
+        /* user must keep each referenced string valid while the state is in use */
         /* valid use-case for const static strings */
         memcpy(st->text.data, arr, len * sizeof(*st->text.data));
     } else {
         /* todo: technically default sprites are already static, so check if we default initialized any to save space? */
-        /* copy strings from views and sprites to allocated linear memory block:
+        /* copy strings from views and sprites to linear memory block inside the state storage:
          * text={"a", "b", "c"}
          * "abc(> ^_^)><(^_^ <)U "
          * Offsets into this strings will be distributed into string views inside text and sprites
@@ -372,26 +402,31 @@ TGErr tguy_init_arr_ex(void *buf, size_t buf_size, size_t *required_size, const 
         char *str_mem = (char *) st + layout.extra_mem_off;
         str_mem += strvarr_write_from_src(st->text.data, str_mem, arr, len);
         st->sprite_right.str = str_mem;
-        str_mem += strvarr_write(str_mem, &sv_right, 1);
+        tgstrv_memcpy(str_mem, sv_right.str, sv_right.len);
+        str_mem += sv_right.len;
         st->sprite_left.str = str_mem;
-        str_mem += strvarr_write(str_mem, &sv_left, 1);
+        tgstrv_memcpy(str_mem, sv_left.str, sv_left.len);
+        str_mem += sv_left.len;
         st->sprite_can.str = str_mem;
-        str_mem += strvarr_write(str_mem, &sv_can, 1);
+        tgstrv_memcpy(str_mem, sv_can.str, sv_can.len);
+        str_mem += sv_can.len;
         st->sprite_space.str = str_mem;
-        (void) strvarr_write(str_mem, &sv_space, 1);
+        tgstrv_memcpy(str_mem, sv_space.str, sv_space.len);
     }
 
     /* init arena to 0th frame */
-    st->arena.data[0] = st->sprite_can;
-    st->arena.data[1] = st->sprite_right;
-    /* NULL terminator for tguy_get_arr() callers */
-    st->arena.data[st->arena.len] = (TGStrView){NULL, 0};
+    {
+        TGStrView *arena_data = st->arena.data;
+        arena_data[0] = st->sprite_can;
+        arena_data[1] = st->sprite_right;
+        /* NULL terminator for tguy_get_arr() callers */
+        arena_data[st->arena.len] = (TGStrView){NULL, 0};
 
-    for (size_t i = 0; i < spacing; i++) {
-        st->arena.data[2 + i] = st->sprite_space;
+        for (size_t i = 0; i < spacing; i++) {
+            arena_data[2 + i] = st->sprite_space;
+        }
+        memcpy(&arena_data[2 + spacing], st->text.data, sizeof(arena_data[0]) * len);
     }
-    memcpy(&st->arena.data[2 + spacing], &st->text.data[0], sizeof(st->arena.data[0]) * len);
-
     return TGERR_OK;
 }
 
@@ -591,10 +626,10 @@ TrashGuyState *tguy_from_utf8_ex(const char string[], size_t len, unsigned spaci
     }
 
     st = tguy_from_arr_ex(strarr, flen, spacing,
-                          sprite_space ? cstr2tgstrv(&sv_sprite_space, sprite_space, sprite_space_len) : NULL,
-                          sprite_can ? cstr2tgstrv(&sv_sprite_can, sprite_can, sprite_can_len) : NULL,
-                          sprite_right ? cstr2tgstrv(&sv_sprite_right, sprite_right, sprite_right_len) : NULL,
-                          sprite_left ? cstr2tgstrv(&sv_sprite_left, sprite_left, sprite_left_len) : NULL);
+                          sprite_view(&sv_sprite_space, sprite_space, sprite_space_len),
+                          sprite_view(&sv_sprite_can, sprite_can, sprite_can_len),
+                          sprite_view(&sv_sprite_right, sprite_right, sprite_right_len),
+                          sprite_view(&sv_sprite_left, sprite_left, sprite_left_len));
     free(strarr);
     return st;
 }
@@ -630,10 +665,10 @@ TrashGuyState *tguy_from_cstr_arr_ex(const char *const arr[], size_t len, unsign
     }
 
     st = tguy_from_arr_ex(svarr, len, spacing,
-                          sprite_space ? cstr2tgstrv_checked(&sv_sprite_space, sprite_space, sprite_space_len) : NULL,
-                          sprite_can ? cstr2tgstrv_checked(&sv_sprite_can, sprite_can, sprite_can_len) : NULL,
-                          sprite_right ? cstr2tgstrv_checked(&sv_sprite_right, sprite_right, sprite_right_len) : NULL,
-                          sprite_left ? cstr2tgstrv_checked(&sv_sprite_left, sprite_left, sprite_left_len) : NULL);
+                          sprite_view(&sv_sprite_space, sprite_space, sprite_space_len),
+                          sprite_view(&sv_sprite_can, sprite_can, sprite_can_len),
+                          sprite_view(&sv_sprite_right, sprite_right, sprite_right_len),
+                          sprite_view(&sv_sprite_left, sprite_left, sprite_left_len));
     free(svarr);
     return st;
 }
@@ -687,7 +722,8 @@ void tguy_free(TrashGuyState *st) {
  *
  *  -# we spend the same number of frames moving left/right, if <code> sub_frame < (total / 2) </code> -> right, else -> left
  *
- *  -# index i within the arena is computed as <code> sub_frame % (total / 2) </code>
+ *  -# index i within the arena is <code> sub_frame </code> while moving right and
+ *     <code> frames_per_element - sub_frame - 1 </code> while moving left
  */
 unsigned tguy_set_frame(TrashGuyState *restrict st, unsigned frame) {
     /*         a                        b                              c       */
@@ -717,7 +753,7 @@ unsigned tguy_set_frame(TrashGuyState *restrict st, unsigned frame) {
 
     tguy_clear_field_delta(st, element_index, right);
 
-    /* used to make set_frame faster by not setting same frame twice and to assert unset TrashGuyState */
+    /* track current frame for the sequential-frame shortcut and repeated-frame no-op */
     st->cur_frame = frame;
     st->element_index = element_index;
     st->pos = i + 1;
@@ -771,7 +807,6 @@ size_t tguy_fprint(const TrashGuyState *st, FILE *fp) {
 size_t tguy_print(const TrashGuyState *st) { return tguy_fprint(st, stdout); }
 
 size_t tguy_sprint(const TrashGuyState *st, char *buf) {
-    assert(st->cur_frame != (unsigned) -1);
     /* arena views are read through locals, otherwise the base pointer is reloaded after every copy */
     const TGStrView *views = st->arena.data;
     const size_t arena_len = st->arena.len;
@@ -779,7 +814,7 @@ size_t tguy_sprint(const TrashGuyState *st, char *buf) {
     for (size_t i = 0; i < arena_len; i++) {
         const TGStrView sv = views[i];
         if (sv.len) {
-            memcpy(buf, sv.str, sv.len);
+            tgstrv_memcpy(buf, sv.str, sv.len);
             buf += sv.len;
         }
     }
