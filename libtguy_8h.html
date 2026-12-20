@@ -126,7 +126,7 @@ Enumerations</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a71e1983ecd71d2fc6f72a3a6b10c2c20" id="r_a71e1983ecd71d2fc6f72a3a6b10c2c20"><td class="memItemLeft" align="right" valign="top">LIBTGUY_EXPORT TGErr&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a71e1983ecd71d2fc6f72a3a6b10c2c20">tguy_init_arr_ex</a> (void *buf, size_t buf_size, size_t required_size[1], const <a class="el" href="structTGStrView.html">TGStrView</a> *arr, size_t len, unsigned spacing, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_space, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_can, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_right, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_left, int copy_strings)</td></tr>
+<tr class="memitem:a3635a29b1a65f5d5d3ad3bbba6f56579" id="r_a3635a29b1a65f5d5d3ad3bbba6f56579"><td class="memItemLeft" align="right" valign="top">LIBTGUY_EXPORT TGErr&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3635a29b1a65f5d5d3ad3bbba6f56579">tguy_init_arr_ex</a> (void *buf, size_t buf_size, size_t *required_size, const <a class="el" href="structTGStrView.html">TGStrView</a> *arr, size_t len, unsigned spacing, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_space, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_can, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_right, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_left, int copy_strings)</td></tr>
 <tr class="memitem:a9aa19f19d44a79f8169e0a4bc0559cb1" id="r_a9aa19f19d44a79f8169e0a4bc0559cb1"><td class="memItemLeft" align="right" valign="top">LIBTGUY_EXPORT <a class="el" href="structTrashGuyState.html">TrashGuyState</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9aa19f19d44a79f8169e0a4bc0559cb1">tguy_from_arr_ex_2</a> (const <a class="el" href="structTGStrView.html">TGStrView</a> *arr, size_t len, unsigned spacing, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_space, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_can, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_right, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_left, int keep_strings)</td></tr>
 <tr class="memitem:abce5218389b424738eb4dee875d3d49c" id="r_abce5218389b424738eb4dee875d3d49c"><td class="memItemLeft" align="right" valign="top">LIBTGUY_EXPORT <a class="el" href="structTrashGuyState.html">TrashGuyState</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abce5218389b424738eb4dee875d3d49c">tguy_from_arr_ex</a> (const <a class="el" href="structTGStrView.html">TGStrView</a> *arr, size_t len, unsigned spacing, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_space, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_can, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_right, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_left)</td></tr>
 <tr class="memitem:af22b26c48ae8674d8a02506fe92cbbaf" id="r_af22b26c48ae8674d8a02506fe92cbbaf"><td class="memItemLeft" align="right" valign="top">LIBTGUY_EXPORT <a class="el" href="structTrashGuyState.html">TrashGuyState</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af22b26c48ae8674d8a02506fe92cbbaf">tguy_from_arr</a> (const <a class="el" href="structTGStrView.html">TGStrView</a> *arr, size_t len, unsigned spacing)</td></tr>
@@ -854,8 +854,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a71e1983ecd71d2fc6f72a3a6b10c2c20" name="a71e1983ecd71d2fc6f72a3a6b10c2c20"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a71e1983ecd71d2fc6f72a3a6b10c2c20">&#9670;&#160;</a></span>tguy_init_arr_ex()</h2>
+<a id="a3635a29b1a65f5d5d3ad3bbba6f56579" name="a3635a29b1a65f5d5d3ad3bbba6f56579"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3635a29b1a65f5d5d3ad3bbba6f56579">&#9670;&#160;</a></span>tguy_init_arr_ex()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -873,7 +873,7 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>required_size</em></span>[1], </td>
+          <td class="paramtype">size_t *</td>          <td class="paramname"><span class="paramname"><em>required_size</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>

@@ -154,8 +154,7 @@ static size_t&#160;</td><td class="memItemRight" valign="bottom"><b>strvarr_writ
 static int&#160;</td><td class="memItemRight" valign="bottom"><b>input_values_valid</b> (size_t len, unsigned spacing)</td></tr>
 <tr class="memitem:a08cfb2c290e316571dd4126e847ff2ac" id="r_a08cfb2c290e316571dd4126e847ff2ac"><td class="memItemLeft" align="right" valign="top"><a id="a08cfb2c290e316571dd4126e847ff2ac" name="a08cfb2c290e316571dd4126e847ff2ac"></a>
 static int&#160;</td><td class="memItemRight" valign="bottom"><b>calc_mem_layout</b> (<a class="el" href="structTGMemLayout.html">TGMemLayout</a> *l, const <a class="el" href="structTGStrView.html">TGStrView</a> arr[], size_t len, unsigned spacing, size_t sprite_space_len, size_t sprite_can_len, size_t sprite_right_len, size_t sprite_left_len, int copy_strings)</td></tr>
-<tr class="memitem:ad34683a5efb9cdbe29d7f92a10d3b0a8" id="r_ad34683a5efb9cdbe29d7f92a10d3b0a8"><td class="memItemLeft" align="right" valign="top"><a id="ad34683a5efb9cdbe29d7f92a10d3b0a8" name="ad34683a5efb9cdbe29d7f92a10d3b0a8"></a>
-TGErr&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_init_arr_ex</b> (void *buf, size_t buf_size, size_t *required_size, const <a class="el" href="structTGStrView.html">TGStrView</a> *arr, size_t len, unsigned spacing, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_space, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_can, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_right, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_left, int copy_strings)</td></tr>
+<tr class="memitem:ad34683a5efb9cdbe29d7f92a10d3b0a8" id="r_ad34683a5efb9cdbe29d7f92a10d3b0a8"><td class="memItemLeft" align="right" valign="top">TGErr&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad34683a5efb9cdbe29d7f92a10d3b0a8">tguy_init_arr_ex</a> (void *buf, size_t buf_size, size_t *required_size, const <a class="el" href="structTGStrView.html">TGStrView</a> *arr, size_t len, unsigned spacing, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_space, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_can, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_right, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_left, int copy_strings)</td></tr>
 <tr class="memitem:ac2f081bbd774f76eb7d6365c759b1d02" id="r_ac2f081bbd774f76eb7d6365c759b1d02"><td class="memItemLeft" align="right" valign="top"><a id="ac2f081bbd774f76eb7d6365c759b1d02" name="ac2f081bbd774f76eb7d6365c759b1d02"></a>
 <a class="el" href="structTrashGuyState.html">TrashGuyState</a> *&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_from_arr_ex_2</b> (const <a class="el" href="structTGStrView.html">TGStrView</a> arr[], size_t len, unsigned spacing, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_space, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_can, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_right, const <a class="el" href="structTGStrView.html">TGStrView</a> *sprite_left, int keep_strings)</td></tr>
 <tr class="memitem:ac5b4c0c6d6b68c6741b581547564c37b" id="r_ac5b4c0c6d6b68c6741b581547564c37b"><td class="memItemLeft" align="right" valign="top"><a id="ac5b4c0c6d6b68c6741b581547564c37b" name="ac5b4c0c6d6b68c6741b581547564c37b"></a>
@@ -920,6 +919,89 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>tguy_sprint</b> (co
       </table>
 </div><div class="memdoc">
 <p>Get version as integer in format 0xMMmmpp. 0x010203 -&gt; 1.2.3 </p><dl class="section return"><dt>Returns</dt><dd>Version number </dd></dl>
+
+</div>
+</div>
+<a id="ad34683a5efb9cdbe29d7f92a10d3b0a8" name="ad34683a5efb9cdbe29d7f92a10d3b0a8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad34683a5efb9cdbe29d7f92a10d3b0a8">&#9670;&#160;</a></span>tguy_init_arr_ex()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">TGErr tguy_init_arr_ex </td>
+          <td>(</td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>buf</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>buf_size</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t *</td>          <td class="paramname"><span class="paramname"><em>required_size</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structTGStrView.html">TGStrView</a> *</td>          <td class="paramname"><span class="paramname"><em>arr</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>len</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>spacing</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structTGStrView.html">TGStrView</a> *</td>          <td class="paramname"><span class="paramname"><em>sprite_space</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structTGStrView.html">TGStrView</a> *</td>          <td class="paramname"><span class="paramname"><em>sprite_can</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structTGStrView.html">TGStrView</a> *</td>          <td class="paramname"><span class="paramname"><em>sprite_right</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structTGStrView.html">TGStrView</a> *</td>          <td class="paramname"><span class="paramname"><em>sprite_left</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>copy_strings</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Initializes a <a class="el" href="structTrashGuyState.html">TrashGuyState</a> in a caller-provided buffer from an array of <a class="el" href="structTGStrView.html">TGStrView</a>. If buf is NULL or too small, returns TGERR_INSUFFICIENT_BUFFER and writes the required_size when it is not NULL. If arr is NULL len is treated as 0. A NULL sprite pointer selects the default sprite. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">buf</td><td>Properly aligned storage for the state, or NULL to query the required size </td></tr>
+    <tr><td class="paramname">buf_size</td><td>Size of buf in bytes </td></tr>
+    <tr><td class="paramname">required_size</td><td>Optional output for the required buffer size when buf is NULL or too small </td></tr>
+    <tr><td class="paramname">arr</td><td>Array of string views, each one a separate element to process </td></tr>
+    <tr><td class="paramname">len</td><td>Number of elements in arr </td></tr>
+    <tr><td class="paramname">spacing</td><td>Number of space sprites to be placed between the TrashGuy sprite and fist element initially </td></tr>
+    <tr><td class="paramname">sprite_space</td><td>Sprite used for empty space, or NULL for the default </td></tr>
+    <tr><td class="paramname">sprite_can</td><td>Sprite used for the trash can, or NULL for the default </td></tr>
+    <tr><td class="paramname">sprite_right</td><td>Sprite used when moving right, or NULL for the default </td></tr>
+    <tr><td class="paramname">sprite_left</td><td>Sprite used when moving left, or NULL for the default </td></tr>
+    <tr><td class="paramname">copy_strings</td><td>If nonzero, copy element and sprite string data into buf; otherwise, the caller must keep the referenced strings alive while the state is used </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>TGERR_OK on success, TGERR_INVALID_ARGUMENT for invalid or unrepresentable input, or TGERR_INSUFFICIENT_BUFFER when buf is NULL or too small </dd></dl>
 
 </div>
 </div>
